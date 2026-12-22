@@ -15,7 +15,12 @@ jobs:
       THEOS: ${{ github.workspace }}/theos
     steps:
       - uses: actions/checkout@v4
-      - run: brew install ldid make xz
+      - name: Install tools
+        run: |
+          # brew có thể báo lỗi ở bước link dù đã cài xong, nên tự kiểm tra lại.
+          for f in ldid make xz; do brew install "$f" || true; done
+          for f in ldid make xz; do echo "$(brew --prefix)/opt/$f/bin" >> "$GITHUB_PATH"; done
+      - run: command -v ldid && command -v gmake && command -v xz
       - run: git clone --recursive --depth 1 --shallow-submodules https://github.com/theos/theos.git "$THEOS"
       - run: gmake package FINALPACKAGE=1
       - uses: actions/upload-artifact@v4
