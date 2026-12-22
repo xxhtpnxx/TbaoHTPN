@@ -1,0 +1,21 @@
+name: Build deb
+on: [push, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-latest
+    env:
+      THEOS: ${{ github.workspace }}/theos
+    steps:
+      - uses: actions/checkout@v4
+      - run: brew install ldid make xz
+      - run: git clone --recursive --depth 1 --shallow-submodules https://github.com/theos/theos.git "$THEOS"
+      - run: gmake package FINALPACKAGE=1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: TbaoHTPN-deb
+          path: packages/*.deb
+          if-no-files-found: error

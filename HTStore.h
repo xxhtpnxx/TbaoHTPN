@@ -1,0 +1,45 @@
+#import <UIKit/UIKit.h>
+
+#define HTLog(fmt, ...) NSLog(@"[TbaoHTPN] " fmt, ##__VA_ARGS__)
+
+// Gọi getter private một cách an toàn: không có hàm thì trả nil thay vì crash.
+id HTGet(id object, NSString *selectorName);
+id HTIvar(id object, const char *name);
+NSString *HTString(id value);
+
+#pragma mark - Cài đặt
+
+@interface HTPrefs : NSObject
+@property (class, nonatomic, readonly) BOOL enabled;
+@property (class, nonatomic, readonly) BOOL privacy;
+@property (class, nonatomic, readonly) BOOL autoExpand;
+@property (class, nonatomic, readonly) BOOL shadow;
+@property (class, nonatomic, readonly) CGFloat iconScale;       // 0.6 - 1.0
+@property (class, nonatomic, readonly) CGFloat bottomOffset;
++ (void)reload;
+@end
+
+#pragma mark - Dữ liệu
+
+@interface HTGroup : NSObject
+@property (nonatomic, copy) NSString *section;      // thường là bundle id
+@property (nonatomic, copy) NSString *name;
+@property (nonatomic, strong) UIImage *icon;
+@property (nonatomic, strong) NSMutableArray *requests;     // NCNotificationRequest, mới nhất trước
+@end
+
+@interface HTStore : NSObject
+@property (nonatomic, weak) id listController;      // NCNotificationStructuredListViewController
+@property (nonatomic, copy) void (^onChange)(NSString *newSection);     // khác nil khi có thông báo vừa tới
++ (instancetype)shared;
+- (NSArray<HTGroup *> *)groups;
+- (BOOL)contains:(id)request;
+- (void)add:(id)request;
+- (void)replace:(id)request;
+- (void)remove:(id)request;
+- (void)clear:(HTGroup *)group;
+- (void)open:(id)request;
+
++ (BOOL)deviceUnlocked;
++ (BOOL)contentHiddenFor:(id)request;
+@end
