@@ -6,7 +6,11 @@ permissions:
 
 jobs:
   build:
-    runs-on: macos-15
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.os }}
     env:
       THEOS: ${{ github.workspace }}/theos
     steps:
@@ -16,6 +20,6 @@ jobs:
       - run: gmake package FINALPACKAGE=1
       - uses: actions/upload-artifact@v4
         with:
-          name: TbaoHTPN-deb
+          name: TbaoHTPN-deb-${{ matrix.os }}
           path: packages/*.deb
           if-no-files-found: error
