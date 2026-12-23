@@ -5,6 +5,7 @@
 #import <substrate.h>
 #import "HTStore.h"
 #import "HTPanel.h"
+#import "HTClock.h"
 
 static HTPanel *sPanel;
 static __weak UIViewController *sHost;          // CSCombinedListViewController
@@ -73,14 +74,16 @@ static void HTPositionPanel(void) {
     if (!sPanel || !host) return;
     CGRect bounds = host.view.bounds;
     CGFloat height = bounds.size.height;
-    CGFloat top = HTPrefs.topOffset, bottom = HTPrefs.listBottom;
+    // Đồng hồ to ra, dời xuống hay có thêm dòng âm lịch thì hàng icon chạy theo.
+    CGFloat clockBottom = MAX(60, HTPrefs.topOffset + HTClock.extraHeight);
+    CGFloat top = clockBottom, bottom = HTPrefs.listBottom;
 
     for (UIView *view in sObstacles.allObjects) {
         if (!view.window || view.window != host.view.window || view.hidden || view.alpha < 0.05) continue;
         CGRect frame = CGRectIntersection([view convertRect:view.bounds toView:host.view], bounds);
         if (CGRectIsNull(frame) || frame.size.height < 30 || frame.size.width < 100 || frame.size.height > height * 0.6) continue;
         if (CGRectGetMidY(frame) < height * 0.45) {
-            if (CGRectGetMaxY(frame) > HTPrefs.topOffset - 12) top = MAX(top, CGRectGetMaxY(frame) + 16);
+            if (CGRectGetMaxY(frame) > clockBottom - 12) top = MAX(top, CGRectGetMaxY(frame) + 16);
         } else {
             bottom = MAX(bottom, height - CGRectGetMinY(frame) + 12);
         }
@@ -210,16 +213,52 @@ static void hook_listDidLoad(id self, SEL _cmd) {
     [HTStore shared].listController = self;
 }
 
-// Cử chỉ đổi hình nền nằm ở màn hình khóa bao ngoài host.
-static UIGestureRecognizer *HTWallpaperGesture(void) {
+static UIViewController *HTCoverController(void) {
     Class cover = objc_getClass("CSCoverSheetViewController");
-    if (!cover) return nil;
-    for (UIResponder *next = sHost; next; next = next.nextResponder) {
-        if (![next isKindOfClass:cover]) continue;
-        id gesture = HTIvar(next, "_posterSwitcherGestureRecognizer");
-        return [gesture isKindOfClass:UIGestureRecognizer.class] ? gesture : nil;
+    for (UIResponder *next = sHost; next && cover; next = next.nextResponder) {
+        if ([next isKindOfClass:cover]) return (UIViewController *)next;
     }
     return nil;
+}
+
+// Cử chỉ đổi hình nền nằm ở màn hình khóa bao ngoài host.
+static UIGestureRecognizer *HTWallpaperGesture(void) {
+    id gesture = HTIvar(HTCoverController(), "_posterSwitcherGestureRecognizer");
+    return [gesture isKindOfClass:UIGestureRecognizer.class] ? gesture : nil;
+}
+
+static BOOL HTTakes(id object, SEL selector, NSUInteger arguments) {
+    return [object respondsToSelector:selector] && [object methodSignatureForSelector:selector].numberOfArguments == arguments + 2;
+}
+
+// Chỉ nhờ iOS hiện màn hình nhập mật mã của chính nó; tweak không vẽ bàn phím và không thấy mật mã.
+static void HTShowPasscode(void) {
+    @try {
+        id cover = HTCoverController();
+        SEL full = NSSelectorFromString(@"setPasscodeLockVisible:animated:completion:");
+        SEL brief = NSSelectorFromString(@"setPasscodeLockVisible:animated:");
+        if (![HTStore deviceUnlocked]) {
+            if (HTTakes(cover, full, 3)) {
+                ((void (*)(id, SEL, BOOL, BOOL, id))objc_msgSend)(cover, full, YES, YES, nil);
+                return;
+            }
+            if (HTTakes(cover, brief, 2)) {
+                ((void (*)(id, SEL, BOOL, BOOL))objc_msgSend)(cover, brief, YES, YES);
+                return;
+            }
+        }
+        // Đã nhận Face ID thì vào máy luôn; còn khóa thì iOS tự hỏi mật mã.
+        Class managerClass = objc_getClass("SBLockScreenManager");
+        id manager = HTGet((id)managerClass, @"sharedInstance");
+        SEL unlock = NSSelectorFromString(@"unlockUIFromSource:withOptions:");
+        if (HTTakes(manager, unlock, 2)) {
+            ((BOOL (*)(id, SEL, int, id))objc_msgSend)(manager, unlock, 17, nil);
+            return;
+        }
+        HTLog(@"THIẾU: không có hàm mở bàn phím mật mã (%@, %@)", cover, manager);
+    } @catch (NSException *exception) {
+        HTLog(@"Mở bàn phím lỗi: %@", exception);
+    }
 }
 
 static void (*orig_hostDidLoad)(UIViewController *, SEL);
@@ -228,6 +267,7 @@ static void hook_hostDidLoad(UIViewController *self, SEL _cmd) {
     sHost = self;
     [sPanel removeFromSuperview];
     sPanel = [[HTPanel alloc] initWithFrame:self.view.bounds];
+    sPanel.onKeypad = ^{ HTShowPasscode(); };
     sPanel.wallpaperGesture = ^{ return HTWallpaperGesture(); };
     [self.view addSubview:sPanel];
     HTRefresh();
@@ -246,6 +286,7 @@ static void hook_hostAppear(UIViewController *self, SEL _cmd, BOOL animated) {
     if (self != sHost) return;
     [self.view bringSubviewToFront:sPanel];
     HTSyncNow();
+    [HTClock refresh];
     HTRefresh();     // cập nhật giờ và trạng thái khóa
 }
 
@@ -266,6 +307,18 @@ static void hook_cellLayout(UIView *self, SEL _cmd) {
 static void (*orig_cellSetHidden)(UIView *, SEL, BOOL);
 static void hook_cellSetHidden(UIView *self, SEL _cmd, BOOL hidden) {
     orig_cellSetHidden(self, _cmd, hidden || objc_getAssociatedObject(self, &kHiddenKey) != nil);
+}
+
+static void (*orig_timeLayout)(UIView *, SEL);
+static void hook_timeLayout(UIView *self, SEL _cmd) {
+    orig_timeLayout(self, _cmd);
+    [HTClock styleTimeView:self];
+}
+
+static void (*orig_dateLayout)(UIView *, SEL);
+static void hook_dateLayout(UIView *self, SEL _cmd) {
+    orig_dateLayout(self, _cmd);
+    [HTClock styleDateView:self];
 }
 
 static void HTTrackObstacle(UIView *view) {
@@ -331,6 +384,8 @@ __attribute__((constructor)) static void HTInit(void) {
         HTHook("NCNotificationListSectionHeaderView", @"layoutSubviews", 0, (IMP)hook_headerLayout, &orig_headerLayout);
         HTHook("NCNotificationListCell", @"setHidden:", 1, (IMP)hook_cellSetHidden, &orig_cellSetHidden);
         HTHook("NCNotificationListSupplementaryHostingView", @"layoutSubviews", 0, (IMP)hook_supplementLayout, &orig_supplementLayout);
+        HTHook("CSProminentTimeView", @"layoutSubviews", 0, (IMP)hook_timeLayout, &orig_timeLayout);
+        HTHook("CSProminentSubtitleDateView", @"layoutSubviews", 0, (IMP)hook_dateLayout, &orig_dateLayout);
         HTHook("CSAdjunctItemView", @"layoutSubviews", 0, (IMP)hook_adjunctLayout, &orig_adjunctLayout);
         HTHook("NCNotificationGroupList", @"insertNotificationRequest:", 1, (IMP)hook_groupInsert, &orig_groupInsert);
         HTHook("NCNotificationGroupList", @"modifyNotificationRequest:", 1, (IMP)hook_groupModify, &orig_groupModify);
@@ -356,9 +411,17 @@ __attribute__((constructor)) static void HTInit(void) {
             });
         };
 
+        HTClock.onChange = ^{ HTSchedulePosition(); };
+        dispatch_async(dispatch_get_main_queue(), ^{ [HTClock prepareFontFolder]; });
+        [NSNotificationCenter.defaultCenter addObserverForName:NSCalendarDayChangedNotification object:nil
+                                                         queue:NSOperationQueue.mainQueue usingBlock:^(NSNotification *note) {
+            [HTClock refresh];
+        }];
+
         int token;
         notify_register_dispatch("com.htpn.tbaohtpn/reload", &token, dispatch_get_main_queue(), ^(int t) {
             [HTPrefs reload];
+            [HTClock refresh];
             HTRefresh();
         });
         // Face ID vừa nhận ra bạn, hoặc máy vừa khóa: vẽ lại để hiện/ẩn nội dung.

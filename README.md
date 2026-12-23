@@ -10,6 +10,9 @@ Gom thông báo trên màn hình khóa iOS 16 thành hàng icon theo từng app 
 - 5 kiểu thẻ: Đường kẻ, Dải nền, Nhuộm màu, Cột icon, Bong bóng. Viền sáng tối theo tin mới cũ.
 - Vuốt thẻ sang trái để xóa một thông báo.
 - Tin có mã OTP thì có nút copy (tự xóa khỏi clipboard sau 2 phút).
+- Danh sách chung của mọi app khi chưa bấm icon: ẩn, một dòng hoặc thẻ đầy đủ.
+- Nút tròn mở màn hình nhập mật mã của iOS.
+- Đồng hồ: đổi font (cả font ngoài đặt trong `/var/mobile/Documents/TbaoHTPN`), cỡ, vị trí; thêm âm lịch Việt Nam.
 - Đổi màu chữ tiêu đề: theo app, 9 màu có sẵn hoặc tự nhập mã màu.
 - Hiện nội dung luôn luôn hoặc chỉ khi mở khóa. Tin dài có nút "Xem thêm".
 - Chỉnh cỡ icon (60-100%), vị trí, bóng mờ trong Cài đặt > TbaoHTPN.

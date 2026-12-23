@@ -21,6 +21,17 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) NSInteger rowMode;       // 0: 6 icon, 1: 7 icon, 2: một hàng vuốt ngang
 @property (class, nonatomic, readonly) CGFloat listBottom;      // danh sách dừng cách đáy bao nhiêu
 @property (class, nonatomic, readonly) NSArray<NSString *> *pins;       // app ưu tiên, theo thứ tự từ trái
+@property (class, nonatomic, readonly) NSInteger feedMode;      // 0: ẩn, 1: một dòng, 2: thẻ đầy đủ
+@property (class, nonatomic, readonly) NSInteger feedLimit;
+@property (class, nonatomic, readonly) BOOL keypad;
+@property (class, nonatomic, readonly) CGFloat keypadBottom;    // tâm nút cách đáy màn hình
+@property (class, nonatomic, readonly) NSInteger clockFont;     // 0: gốc, 1-6: có sẵn, 7: font ngoài
+@property (class, nonatomic, readonly) NSString *clockFontName;
+@property (class, nonatomic, readonly) CGFloat clockScale;
+@property (class, nonatomic, readonly) CGFloat clockOffset;
+@property (class, nonatomic, readonly) NSInteger lunarMode;     // 0: tắt, 1: đầy đủ, 2: ngắn, 3: cùng dòng ngày dương
+@property (class, nonatomic, readonly) CGFloat lunarSize;
+@property (class, nonatomic, readonly) UIColor *lunarColor;
 @property (class, nonatomic, readonly) NSInteger lines;
 @property (class, nonatomic, readonly) CGFloat titleSize;
 @property (class, nonatomic, readonly) CGFloat bodySize;

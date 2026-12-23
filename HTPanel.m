@@ -46,12 +46,77 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
 @interface HTCard : UIControl
 @property (nonatomic, copy) NSArray *requests;          // tin mới nhất trước; nhiều hơn 1 khi đang gộp
 @property (nonatomic, copy) NSString *otp;
+@property (nonatomic, assign) BOOL compact;     // dạng một dòng trong danh sách chung
 @property (nonatomic, strong) UIButton *otpButton;
 @property (nonatomic, copy) void (^onToggle)(void);         // "Xem thêm" / "Thu gọn"
 @property (nonatomic, copy) void (^onToggleThread)(void);   // "Xem N tin cũ hơn" / "Gộp lại"
 @end
 
 @implementation HTCard
+
+// Một dòng: icon, tên, nội dung, giờ.
+- (instancetype)initCompactWithRequests:(NSArray *)requests group:(HTGroup *)group {
+    if ((self = [super initWithFrame:CGRectZero])) {
+        _requests = [requests copy];
+        _compact = YES;
+        id request = requests.firstObject;
+        BOOL hidden = [HTStore contentHiddenFor:request];
+        id content = HTGet(request, @"content");
+        NSString *title = (hidden ? nil : HTString(HTGet(content, @"title"))) ?: group.name;
+        NSString *message = hidden ? @"Nội dung đang ẩn" : (HTString(HTGet(content, @"message")) ?: HTString(HTGet(content, @"subtitle")) ?: @"");
+        message = [[message componentsSeparatedByCharactersInSet:NSCharacterSet.newlineCharacterSet] componentsJoinedByString:@" "];
+        id date = HTGet(request, @"timestamp");
+        NSTimeInterval age = [date isKindOfClass:NSDate.class] ? -[(NSDate *)date timeIntervalSinceNow] : 0;
+        CGFloat brightness = HTBrightness(age);
+
+        self.backgroundColor = HTPrefs.style == HTCardStyleTint ? HTMix(group.color, 0.10 + 0.35 * brightness) : HTCardBase();
+        self.layer.cornerRadius = MIN(HTPrefs.cardCorner, 20);
+        self.layer.cornerCurve = kCACornerCurveContinuous;
+        self.layer.borderWidth = 1.5;
+        self.layer.borderColor = HTMix(group.color, brightness).CGColor;
+
+        UIImageView *icon = [[UIImageView alloc] initWithImage:group.squareIcon];
+        icon.contentMode = UIViewContentModeScaleAspectFit;
+        icon.tintColor = UIColor.whiteColor;
+        icon.layer.cornerRadius = 24 * HTPrefs.iconCorner;
+        icon.layer.cornerCurve = kCACornerCurveContinuous;
+        icon.clipsToBounds = YES;
+
+        UIColor *titleColor = HTPrefs.titleColor ?: (HTPrefs.style == HTCardStyleTint ? UIColor.whiteColor : HTMix(group.color, MAX(brightness, 0.85)));
+        CGFloat size = HTPrefs.bodySize;
+        NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:title attributes:@{
+            NSFontAttributeName: [UIFont systemFontOfSize:size weight:UIFontWeightHeavy], NSForegroundColorAttributeName: titleColor}];
+        [text appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  " stringByAppendingString:message] attributes:@{
+            NSFontAttributeName: [UIFont systemFontOfSize:size], NSForegroundColorAttributeName: UIColor.whiteColor}]];
+        UILabel *label = [UILabel new];
+        label.attributedText = text;
+        label.lineBreakMode = NSLineBreakByTruncatingTail;
+        [label setContentHuggingPriority:1 forAxis:UILayoutConstraintAxisHorizontal];
+        UILabel *time = [HTCard label:[HTCard timeText:date] font:[UIFont systemFontOfSize:12] color:[UIColor colorWithWhite:0.8 alpha:1]];
+        [time setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+        [time setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
+
+        UIStackView *line = [[UIStackView alloc] initWithArrangedSubviews:@[icon, label, time]];
+        if (requests.count > 1) [line insertArrangedSubview:[HTCard countBadge:requests.count] atIndex:2];
+        line.spacing = 8;
+        line.alignment = UIStackViewAlignmentCenter;
+        line.userInteractionEnabled = NO;
+        line.translatesAutoresizingMaskIntoConstraints = NO;
+        [self addSubview:line];
+        [NSLayoutConstraint activateConstraints:@[
+            [icon.widthAnchor constraintEqualToConstant:24],
+            [icon.heightAnchor constraintEqualToConstant:24],
+            [self.heightAnchor constraintEqualToConstant:MAX(40, ceil(size * 1.3) + 20)],
+            [line.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:9],
+            [line.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-12],
+            [line.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+        ]];
+        self.isAccessibilityElement = YES;
+        self.accessibilityLabel = [NSString stringWithFormat:@"%@, %@, %@, %@", group.name, title, message, time.text];
+        self.accessibilityTraits = UIAccessibilityTraitButton;
+    }
+    return self;
+}
 
 - (instancetype)initWithRequests:(NSArray *)requests total:(NSUInteger)total canOpen:(BOOL)canOpen open:(BOOL)open
                            group:(HTGroup *)group width:(CGFloat)width expanded:(BOOL)expanded {
@@ -502,7 +567,21 @@ static const CGFloat kDeleteWidth = 84;
 }
 @end
 
+// Các tin cùng app, cùng người gửi.
+@interface HTThread : NSObject
+@property (nonatomic, strong) HTGroup *group;
+@property (nonatomic, copy) NSString *key;      // app + người gửi, để nhớ nhóm nào đang mở
+@property (nonatomic, assign) BOOL contentHidden;
+@property (nonatomic, strong) NSMutableArray *requests;
+@end
+
+@implementation HTThread
+@end
+
 @interface HTPanel ()
+@property (nonatomic, strong) UIButton *keypadButton;
+@property (nonatomic, strong) UIImageView *keypadIcon;
+@property (nonatomic, strong) NSMutableSet<NSString *> *openedLines;    // dòng gọn đã bấm để mở thành thẻ
 @property (nonatomic, copy) NSArray<HTGroup *> *groups;
 @property (nonatomic, copy) NSString *openSection;
 @property (nonatomic, copy) NSString *menuSection;      // app đang mở menu nhấn giữ
@@ -530,6 +609,7 @@ static const CGFloat kDeleteWidth = 84;
         _groups = @[];
         _expandedKeys = [NSMutableSet set];
         _expandedSenders = [NSMutableSet set];
+        _openedLines = [NSMutableSet set];
         _topInset = 222;
         _bottomInset = 142;
 
@@ -581,8 +661,55 @@ static const CGFloat kDeleteWidth = 84;
         [_scrollView addSubview:_cardStack];
         [_listClip addSubview:_scrollView];
         [self addSubview:_listClip];
+        [self buildKeypadButton];
     }
     return self;
+}
+
+- (void)buildKeypadButton {
+    static const CGFloat size = 56;
+    UIButton *button = [HTIconButton buttonWithType:UIButtonTypeCustom];
+    button.frame = CGRectMake(0, 0, size, size);
+    UIVisualEffectView *glass = [[UIVisualEffectView alloc] initWithEffect:[UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterialDark]];
+    glass.frame = button.bounds;
+    glass.userInteractionEnabled = NO;
+    glass.layer.cornerRadius = size / 2;
+    glass.layer.borderWidth = 1;
+    glass.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.35].CGColor;
+    glass.clipsToBounds = YES;
+    [button addSubview:glass];
+    _keypadIcon = [[UIImageView alloc] initWithFrame:button.bounds];
+    _keypadIcon.contentMode = UIViewContentModeCenter;
+    _keypadIcon.tintColor = UIColor.whiteColor;
+    [button addSubview:_keypadIcon];
+    [button addTarget:self action:@selector(keypadDown) forControlEvents:UIControlEventTouchDown | UIControlEventTouchDragEnter];
+    [button addTarget:self action:@selector(keypadUp) forControlEvents:UIControlEventTouchUpInside | UIControlEventTouchUpOutside | UIControlEventTouchCancel | UIControlEventTouchDragExit];
+    [button addTarget:self action:@selector(keypadTapped) forControlEvents:UIControlEventTouchUpInside];
+    _keypadButton = button;
+    [self addSubview:button];
+    [self updateKeypadButton];
+}
+
+// Còn khóa: hình bàn phím số. Đã nhận Face ID: hình ổ khóa mở.
+- (void)updateKeypadButton {
+    BOOL unlocked = [HTStore deviceUnlocked];
+    self.keypadButton.hidden = !HTPrefs.keypad;
+    self.keypadButton.accessibilityLabel = unlocked ? @"Mở máy" : @"Nhập mật mã";
+    self.keypadIcon.image = [UIImage systemImageNamed:unlocked ? @"lock.open.fill" : @"circle.grid.3x3.fill"
+        withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:unlocked ? 21 : 23 weight:UIImageSymbolWeightMedium]];
+}
+
+- (void)keypadDown {
+    [UIView animateWithDuration:0.12 animations:^{ self.keypadButton.transform = CGAffineTransformMakeScale(0.9, 0.9); }];
+}
+
+- (void)keypadUp {
+    [UIView animateWithDuration:0.2 animations:^{ self.keypadButton.transform = CGAffineTransformIdentity; }];
+}
+
+- (void)keypadTapped {
+    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleLight] impactOccurred];
+    if (self.onKeypad) self.onKeypad();
 }
 
 + (UIButton *)pill:(NSString *)title target:(id)target action:(SEL)action {
@@ -671,17 +798,19 @@ static const CGFloat kDeleteWidth = 84;
     if (![self paged] || self.page * ([self maxCells] - 1) >= (NSInteger)self.groups.count) self.page = 0;
     [self rebuildIcons];
     [self rebuildCards];
+    [self updateKeypadButton];
     [self setNeedsLayout];
 }
 
 - (void)collapse {
     self.flashToken++;
-    if (self.headerView.hidden && !self.openSection && self.page == 0) return;
     self.confirmingClearAll = NO;
     self.menuSection = nil;
     self.openSection = nil;
     [self.expandedKeys removeAllObjects];
     [self.expandedSenders removeAllObjects];
+    [self.openedLines removeAllObjects];
+    self.scrollView.contentOffset = CGPointZero;
     self.page = 0;
     [self reload];
 }
@@ -698,6 +827,7 @@ static const CGFloat kDeleteWidth = 84;
 - (void)flashSection:(NSString *)section {
     // Người dùng đang xem app khác hoặc đang mở menu thì không cướp chỗ.
     if (self.confirmingClearAll || self.menuSection) return;
+    if (HTPrefs.feedMode != 0) return;      // danh sách chung đã đưa tin mới lên đầu
     if (self.openSection && ![self.openSection isEqualToString:section]) return;
     BOOL alreadyReading = self.openSection != nil;
     self.openSection = section;
@@ -804,9 +934,11 @@ static const CGFloat kDeleteWidth = 84;
     HTGroup *group = [self groupFor:self.openSection];
     BOOL confirming = self.confirmingClearAll;
 
-    self.headerView.hidden = !group && !menu && !confirming;
-    self.listClip.hidden = !group || menu || confirming;
-    self.cancelButton.hidden = menu && !confirming;
+    BOOL feed = !group && !menu && !confirming && HTPrefs.feedMode != 0 && self.groups.count > 0;
+    self.headerView.hidden = !group && !menu && !confirming && !feed;
+    self.listClip.hidden = (!group && !feed) || menu || confirming;
+    self.mainButton.hidden = feed;
+    self.cancelButton.hidden = feed || (menu && !confirming);
     [self.cancelButton setTitle:confirming ? @"Hủy" : @"⋯" forState:UIControlStateNormal];
     self.cancelButton.accessibilityLabel = confirming ? @"Hủy" : @"Ghim, đổi thứ tự, xóa";
     self.actionBar.hidden = !menu || confirming;
@@ -824,58 +956,93 @@ static const CGFloat kDeleteWidth = 84;
         [self buildMenuFor:menu];
         return;
     }
-    if (!group) return;
-    self.headerLabel.text = group.name;
+    if (!group && !feed) return;
+
+    NSArray<HTThread *> *threads;
+    if (feed) {
+        NSUInteger total = 0;
+        for (HTGroup *item in self.groups) total += item.requests.count;
+        self.headerLabel.text = [NSString stringWithFormat:@"Tất cả · %lu", (unsigned long)total];
+        threads = [self threadsOf:self.groups];
+    } else {
+        self.headerLabel.text = group.name;
+        threads = [self threadsOf:@[group]];
+    }
 
     CGFloat cardWidth = [self panelWidth] - 2 * kSideMargin;
-    NSUInteger shown = 0;
-    for (NSArray *thread in [self threadsOf:group]) {
-        if (++shown > 30) break;
-        BOOL hidden = [HTStore contentHiddenFor:thread.firstObject];
-        NSString *sender = [self senderOf:thread.firstObject];
-        BOOL open = thread.count > 1 && !hidden && [self.expandedSenders containsObject:sender];
+    NSInteger shown = 0, limit = feed ? HTPrefs.feedLimit : 30;
+    for (HTThread *thread in threads) {
+        if (++shown > limit) break;
+        NSArray *requests = thread.requests;
+        BOOL open = requests.count > 1 && !thread.contentHidden && [self.expandedSenders containsObject:thread.key];
+        if (feed && HTPrefs.feedMode == 1 && !open && ![self.openedLines containsObject:thread.key]) {
+            [self addRowWithCard:[[HTCard alloc] initCompactWithRequests:requests group:thread.group] thread:thread indent:0];
+            continue;
+        }
         // Đang gộp: thẻ đại diện cho cả nhóm. Đang mở: mỗi tin một thẻ, vuốt xóa được từng tin.
-        [self addCardFor:open ? @[thread.firstObject] : thread total:thread.count sender:hidden ? nil : sender
-                    open:open group:group width:cardWidth indent:0];
+        [self addCardFor:open ? @[requests.firstObject] : requests total:requests.count canOpen:!thread.contentHidden
+                    open:open thread:thread width:cardWidth indent:0];
         if (!open) continue;
-        for (NSUInteger i = 1; i < MIN(thread.count, 20u); i++) {
-            [self addCardFor:@[thread[i]] total:1 sender:nil open:NO group:group width:cardWidth indent:16];
+        for (NSUInteger i = 1; i < MIN(requests.count, 20u); i++) {
+            [self addCardFor:@[requests[i]] total:1 canOpen:NO open:NO thread:thread width:cardWidth indent:16];
         }
     }
 }
 
-// Tin đang ẩn nội dung thì gộp chung một thẻ, không để lộ có bao nhiêu người gửi.
-- (NSString *)senderOf:(id)request {
-    if ([HTStore contentHiddenFor:request]) return @"";
-    return HTString(HTGet(HTGet(request, @"content"), @"title")) ?: @"";
+- (NSDate *)dateOf:(id)request {
+    id date = HTGet(request, @"timestamp");
+    return [date isKindOfClass:NSDate.class] ? date : NSDate.distantPast;
 }
 
-- (NSArray<NSArray *> *)threadsOf:(HTGroup *)group {
-    NSMutableArray<NSMutableArray *> *threads = [NSMutableArray array];
-    NSMutableDictionary<NSString *, NSMutableArray *> *bySender = [NSMutableDictionary dictionary];
-    for (id request in group.requests) {
-        NSString *sender = [self senderOf:request];
-        BOOL hidden = [HTStore contentHiddenFor:request];
-        BOOL merge = HTPrefs.groupSender && (hidden || sender.length > 0);
-        NSMutableArray *thread = merge ? bySender[sender] : nil;
-        if (!thread) {
-            thread = [NSMutableArray array];
-            [threads addObject:thread];
-            if (merge) bySender[sender] = thread;
+// Gộp theo người gửi rồi xếp nhóm có tin mới nhất lên trước, không phân biệt app hay ghim.
+// Tin đang ẩn nội dung thì gộp chung theo app, không để lộ có bao nhiêu người gửi.
+- (NSArray<HTThread *> *)threadsOf:(NSArray<HTGroup *> *)groups {
+    NSMutableArray<HTThread *> *threads = [NSMutableArray array];
+    for (HTGroup *group in groups) {
+        NSMutableDictionary<NSString *, HTThread *> *bySender = [NSMutableDictionary dictionary];
+        for (id request in group.requests) {
+            BOOL hidden = [HTStore contentHiddenFor:request];
+            NSString *sender = hidden ? @"" : (HTString(HTGet(HTGet(request, @"content"), @"title")) ?: @"");
+            BOOL merge = HTPrefs.groupSender && (hidden || sender.length > 0);
+            NSString *mergeKey = hidden ? @"#ẩn" : sender;
+            HTThread *thread = merge ? bySender[mergeKey] : nil;
+            if (!thread) {
+                thread = [HTThread new];
+                thread.group = group;
+                thread.contentHidden = hidden;
+                thread.requests = [NSMutableArray array];
+                thread.key = [NSString stringWithFormat:@"%@|%@", group.section,
+                    merge ? mergeKey : ([[HTStore shared] keyOf:request] ?: @"")];
+                [threads addObject:thread];
+                if (merge) bySender[mergeKey] = thread;
+            }
+            [thread.requests addObject:request];
         }
-        [thread addObject:request];
     }
+    [threads sortUsingComparator:^NSComparisonResult(HTThread *a, HTThread *b) {
+        return [[self dateOf:b.requests.firstObject] compare:[self dateOf:a.requests.firstObject]];
+    }];
     return threads;
 }
 
-- (void)addCardFor:(NSArray *)requests total:(NSUInteger)total sender:(NSString *)sender open:(BOOL)open
-             group:(HTGroup *)group width:(CGFloat)width indent:(CGFloat)indent {
+- (void)addCardFor:(NSArray *)requests total:(NSUInteger)total canOpen:(BOOL)canOpen open:(BOOL)open
+            thread:(HTThread *)thread width:(CGFloat)width indent:(CGFloat)indent {
     NSString *key = [[HTStore shared] keyOf:requests.firstObject] ?: @"";
-    HTCard *card = [[HTCard alloc] initWithRequests:requests total:total canOpen:sender != nil open:open group:group
+    HTCard *card = [[HTCard alloc] initWithRequests:requests total:total canOpen:canOpen open:open group:thread.group
                                               width:width - indent expanded:[self.expandedKeys containsObject:key]];
     __weak typeof(self) weakSelf = self;
+    NSString *threadKey = thread.key;
     card.onToggle = ^{ [weakSelf toggle:key in:weakSelf.expandedKeys]; };
-    card.onToggleThread = ^{ [weakSelf toggle:sender in:weakSelf.expandedSenders]; };
+    card.onToggleThread = ^{ [weakSelf toggle:threadKey in:weakSelf.expandedSenders]; };
+    [self addRowWithCard:card thread:thread indent:indent];
+}
+
+- (void)addRowWithCard:(HTCard *)card thread:(HTThread *)thread indent:(CGFloat)indent {
+    __weak typeof(self) weakSelf = self;
+    if (card.compact) {
+        NSString *threadKey = thread.key;
+        card.onToggle = ^{ [weakSelf toggle:threadKey in:weakSelf.openedLines]; };
+    }
     [card addTarget:self action:@selector(cardTapped:) forControlEvents:UIControlEventTouchUpInside];
     HTRow *row = [[HTRow alloc] initWithCard:card indent:indent];
     row.willOpen = ^(HTRow *opening) {
@@ -942,9 +1109,11 @@ static const CGFloat kDeleteWidth = 84;
         self.iconsView.contentOffset = CGPointMake(maxOffset, 0);
     }
 
+    self.keypadButton.center = CGPointMake(width / 2, height - HTPrefs.keypadBottom);
+
     CGFloat cardsWidth = width - 2 * kSideMargin;
     CGFloat headerTop = iconsTop + iconsHeight + 14;
-    CGFloat mainWidth = 80, cancelWidth = self.cancelButton.hidden ? 0 : 64;     // gồm cả khoảng hở 8pt
+    CGFloat mainWidth = self.mainButton.hidden ? 0 : 80, cancelWidth = self.cancelButton.hidden ? 0 : 64;     // gồm cả khoảng hở 8pt
     self.headerView.frame = CGRectMake(kSideMargin, headerTop, cardsWidth, self.actionBar.hidden ? 32 : 76);
     self.mainButton.frame = CGRectMake(cardsWidth - mainWidth, 0, mainWidth, 32);
     self.cancelButton.frame = CGRectMake(cardsWidth - mainWidth - cancelWidth, 0, 56, 32);
@@ -1084,6 +1253,7 @@ static const CGFloat kDeleteWidth = 84;
         for (id request in requests) remains |= [store contains:request];
         if (!remains) return;
         weakSelf.headerView.hidden = NO;
+        weakSelf.mainButton.hidden = NO;     // "Thu gọn" để tắt dòng báo này
         weakSelf.headerLabel.text = [@"Chưa xóa được: " stringByAppendingString:store.lastError ?: @"iOS không phản hồi"];
         [weakSelf setNeedsLayout];
     });
@@ -1112,6 +1282,11 @@ static const CGFloat kDeleteWidth = 84;
     // Đang lộ nút Xóa thì chạm thẻ chỉ để đóng lại.
     if ([card.superview isKindOfClass:HTRow.class] && ((HTRow *)card.superview).open) {
         [(HTRow *)card.superview setOpen:NO animated:YES];
+        return;
+    }
+    // Dòng gọn: chạm lần đầu để mở thành thẻ đầy đủ, chạm thẻ mới mở app.
+    if (card.compact) {
+        if (card.onToggle) card.onToggle();
         return;
     }
     [[HTStore shared] open:card.requests.firstObject];

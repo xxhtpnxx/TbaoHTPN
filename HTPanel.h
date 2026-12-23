@@ -5,6 +5,7 @@
 @property (nonatomic, copy) UIGestureRecognizer *(^wallpaperGesture)(void);     // cử chỉ nhấn giữ đổi hình nền của iOS
 @property (nonatomic, assign) CGFloat topInset;         // đỉnh hàng icon
 @property (nonatomic, assign) CGFloat bottomInset;      // phần đáy phải chừa, đã tính trình phát nhạc
+@property (nonatomic, copy) void (^onKeypad)(void);     // bấm nút tròn mở bàn phím mật mã
 - (void)reload;
 - (void)collapse;
 - (void)flashSection:(NSString *)section;               // bung thông báo mới vài giây

@@ -30,7 +30,11 @@ static BOOL sEnabled = YES, sAlwaysShow = NO, sFullWidth = YES, sGroupSender = Y
 static CGFloat sIconScale = 0.7, sTopOffset = 222;
 static NSInteger sStyle = HTCardStyleLine, sLines = 3, sRowMode = 1;
 static CGFloat sListBottom = 142;
-static UIColor *sTitleColor;
+static UIColor *sTitleColor, *sLunarColor;
+static NSInteger sFeedMode = 1, sFeedLimit = 20, sClockFont, sLunarMode = 1;
+static BOOL sKeypad = YES;
+static CGFloat sKeypadBottom = 68, sClockScale = 1, sClockOffset, sLunarSize = 17;
+static NSString *sClockFontName;
 static NSArray<NSString *> *sPins;
 static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner = 0.12, sCardCorner = 10;
 
@@ -61,6 +65,18 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     if ([pins isKindOfClass:NSArray.class]) for (id pin in pins) if ([pin isKindOfClass:NSString.class]) [valid addObject:pin];
     sPins = valid.copy;
     sTitleColor = [self readTitleColor];
+    sFeedMode = lround([self value:@"feedMode" fallback:1 min:0 max:2]);
+    sFeedLimit = lround([self value:@"feedLimit" fallback:20 min:5 max:50]);
+    sKeypad = [([self number:@"keypad"] ?: @YES) boolValue];
+    sKeypadBottom = [self value:@"keypadBottom" fallback:68 min:40 max:220];
+    sClockFont = lround([self value:@"clockFont" fallback:0 min:0 max:7]);
+    sClockFontName = [self string:@"clockFontName"];
+    sClockScale = [self value:@"clockPercent" fallback:100 min:50 max:150] / 100;
+    sClockOffset = [self value:@"clockOffset" fallback:0 min:-40 max:300];
+    sLunarMode = lround([self value:@"lunarMode" fallback:1 min:0 max:3]);
+    sLunarSize = [self value:@"lunarSize" fallback:17 min:11 max:28];
+    NSInteger lunarColor = lround([self value:@"lunarColor" fallback:2 min:1 max:9]);
+    sLunarColor = [self colorFromHex:[self presetColors][lunarColor]];
     sLines = lround([self value:@"lines" fallback:3 min:2 max:10]);
     sTitleSize = round([self value:@"titleSize" fallback:16 min:12 max:22]);
     sBodySize = round([self value:@"bodySize" fallback:14 min:11 max:18]);
@@ -79,6 +95,28 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (BOOL)alwaysShow { return sAlwaysShow; }
 + (BOOL)fullWidth { return sFullWidth; }
 + (UIColor *)titleColor { return sTitleColor; }
++ (NSInteger)feedMode { return sFeedMode; }
++ (NSInteger)feedLimit { return sFeedLimit; }
++ (BOOL)keypad { return sKeypad; }
++ (CGFloat)keypadBottom { return sKeypadBottom; }
++ (NSInteger)clockFont { return sClockFont; }
++ (NSString *)clockFontName { return sClockFontName; }
++ (CGFloat)clockScale { return sClockScale; }
++ (CGFloat)clockOffset { return sClockOffset; }
++ (NSInteger)lunarMode { return sLunarMode; }
++ (CGFloat)lunarSize { return sLunarSize; }
++ (UIColor *)lunarColor { return sLunarColor ?: UIColor.whiteColor; }
+
++ (NSString *)string:(NSString *)key {
+    id value = CFBridgingRelease(CFPreferencesCopyAppValue((__bridge CFStringRef)key, CFSTR("com.htpn.tbaohtpn")));
+    if (![value isKindOfClass:NSString.class]) return nil;
+    NSString *text = [value stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return text.length ? text : nil;
+}
+
++ (NSArray<NSString *> *)presetColors {
+    return @[@"", @"FFFFFF", @"FFD60A", @"FF9F0A", @"FF6961", @"FF7EB6", @"C39BFF", @"64B5FF", @"5EEAD4", @"6EE787"];
+}
 
 // Mã màu dạng RRGGBB hoặc RGB, có hay không có dấu #.
 + (UIColor *)colorFromHex:(NSString *)text {
@@ -97,7 +135,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 }
 
 + (UIColor *)readTitleColor {
-    NSArray<NSString *> *presets = @[@"", @"FFFFFF", @"FFD60A", @"FF9F0A", @"FF6961", @"FF7EB6", @"C39BFF", @"64B5FF", @"5EEAD4", @"6EE787"];
+    NSArray<NSString *> *presets = [self presetColors];
     NSInteger index = [self number:@"titleColor"].integerValue;
     if (index > 0 && index < (NSInteger)presets.count) return [self colorFromHex:presets[index]];
     if (index != (NSInteger)presets.count) return nil;      // mục cuối là mã tự nhập
