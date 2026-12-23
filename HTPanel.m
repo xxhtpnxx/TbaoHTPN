@@ -22,8 +22,26 @@ static const NSTimeInterval kFlashDuration = 4;
 
 #pragma mark - Thẻ thông báo
 
-static const NSTimeInterval kOldAge = 6 * 3600;     // quá 6 giờ thì làm mờ
 static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút thì thôi
+
+// Tin càng cũ thì viền càng tối, nhưng vẫn giữ màu app.
+static CGFloat HTBrightness(NSTimeInterval age) {
+    if (age < 3600) return 1;
+    if (age < 6 * 3600) return 0.7;
+    if (age < 24 * 3600) return 0.45;
+    return 0.28;
+}
+
+static UIColor *HTCardBase(void) { return [UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:0.94]; }
+
+// Pha màu app vào nền thẻ: amount = 1 là màu gốc, 0 là màu nền.
+static UIColor *HTMix(UIColor *color, CGFloat amount) {
+    CGFloat r = 0, g = 0, b = 0, a = 0;
+    if (![color getRed:&r green:&g blue:&b alpha:&a]) return color;
+    return [UIColor colorWithRed:0.09 + (r - 0.09) * amount
+                           green:0.09 + (g - 0.09) * amount
+                            blue:0.11 + (b - 0.11) * amount alpha:1];
+}
 
 @interface HTCard : UIControl
 @property (nonatomic, strong) id request;
@@ -44,81 +62,167 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
 
         id date = HTGet(request, @"timestamp");
         NSTimeInterval age = [date isKindOfClass:NSDate.class] ? -[(NSDate *)date timeIntervalSinceNow] : 0;
-        BOOL old = age > kOldAge;
-        UIColor *tint = old ? [UIColor colorWithWhite:0.82 alpha:1] : group.color;
+        CGFloat brightness = HTBrightness(age);
+        HTCardStyle style = HTPrefs.style;
         if (!hidden && HTPrefs.otp && age < kOTPAge) {
             _otp = [HTStore otpInText:[@[title ?: @"", subtitle ?: @"", message ?: @""] componentsJoinedByString:@"\n"]];
         }
 
-        self.backgroundColor = [UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:0.94];
-        self.layer.cornerRadius = 18;
-        self.layer.cornerCurve = kCACornerCurveContinuous;
-        self.layer.borderWidth = 1.5;
-        self.layer.borderColor = (old ? [UIColor colorWithWhite:0.32 alpha:1] : group.color).CGColor;
+        // Kiểu bong bóng có khung riêng nằm cạnh icon, các kiểu khác dùng chính thẻ làm khung.
+        UIView *frame = self;
+        if (style == HTCardStyleBubble) {
+            frame = [UIView new];
+            frame.userInteractionEnabled = NO;
+            frame.translatesAutoresizingMaskIntoConstraints = NO;
+            [self addSubview:frame];
+        }
+        frame.backgroundColor = style == HTCardStyleTint ? HTMix(group.color, 0.10 + 0.35 * brightness) : HTCardBase();
+        frame.layer.cornerRadius = 18;
+        frame.layer.cornerCurve = kCACornerCurveContinuous;
+        frame.layer.borderWidth = 1.5;
+        frame.layer.borderColor = HTMix(group.color, brightness).CGColor;
+        frame.clipsToBounds = YES;
+        if (style == HTCardStyleBubble) {
+            frame.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMaxXMaxYCorner;
+        }
 
+        CGFloat iconSize = style == HTCardStyleBand ? 26 : 40;
         UIImageView *icon = [[UIImageView alloc] initWithImage:group.icon];
         icon.contentMode = UIViewContentModeScaleAspectFit;
         icon.tintColor = UIColor.whiteColor;
-        icon.layer.cornerRadius = 40 * 0.225;
-        icon.layer.cornerCurve = kCACornerCurveContinuous;
+        icon.layer.cornerRadius = style == HTCardStyleBubble ? iconSize / 2 : iconSize * 0.225;
+        icon.layer.cornerCurve = style == HTCardStyleBubble ? kCACornerCurveCircular : kCACornerCurveContinuous;
         icon.clipsToBounds = YES;
-        icon.alpha = old ? 0.7 : 1;
         icon.translatesAutoresizingMaskIntoConstraints = NO;
-        [self addSubview:icon];
 
-        UILabel *titleLabel = [HTCard label:title ?: group.name font:[UIFont systemFontOfSize:16 weight:UIFontWeightHeavy] color:tint];
+        BOOL whiteTitle = style == HTCardStyleBand || style == HTCardStyleTint;
+        UIColor *titleColor = whiteTitle ? UIColor.whiteColor : HTMix(group.color, MAX(brightness, 0.85));
+        UILabel *titleLabel = [HTCard label:title ?: group.name font:[UIFont systemFontOfSize:16 weight:UIFontWeightHeavy] color:titleColor];
         UILabel *timeLabel = [HTCard label:[HTCard timeText:date] font:[UIFont systemFontOfSize:12]
-                                     color:age < 60 ? tint : [UIColor colorWithWhite:0.72 alpha:1]];
+                                     color:[UIColor colorWithWhite:whiteTitle ? 0.92 : 0.75 alpha:1]];
         [timeLabel setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [timeLabel setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:@[titleLabel, timeLabel]];
         top.spacing = 8;
         top.alignment = UIStackViewAlignmentFirstBaseline;
 
-        UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[top]];
-        stack.axis = UILayoutConstraintAxisVertical;
-        stack.spacing = 6;
-        stack.userInteractionEnabled = NO;
-        stack.translatesAutoresizingMaskIntoConstraints = NO;
-        [self addSubview:stack];
-
         UIStackView *body = [UIStackView new];
         body.axis = UILayoutConstraintAxisVertical;
         body.spacing = 2;
-        UIColor *bodyColor = old ? [UIColor colorWithWhite:0.8 alpha:1] : UIColor.whiteColor;
-        if (subtitle) [body addArrangedSubview:[HTCard label:subtitle font:[UIFont systemFontOfSize:14 weight:UIFontWeightSemibold] color:bodyColor]];
+        if (subtitle) [body addArrangedSubview:[HTCard label:subtitle font:[UIFont systemFontOfSize:14 weight:UIFontWeightSemibold] color:UIColor.whiteColor]];
         if (message) {
-            UILabel *label = [HTCard label:message font:[UIFont systemFontOfSize:14] color:bodyColor];
+            UILabel *label = [HTCard label:message font:[UIFont systemFontOfSize:14] color:UIColor.whiteColor];
             label.numberOfLines = 3;
             [body addArrangedSubview:label];
         }
-        if (body.arrangedSubviews.count) {
-            UIView *line = [UIView new];
-            line.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
-            [line.heightAnchor constraintEqualToConstant:1].active = YES;
-            [stack addArrangedSubview:line];
-            [stack addArrangedSubview:body];
-        }
+        BOOL hasBody = body.arrangedSubviews.count > 0;
 
+        if (style == HTCardStyleBand) {
+            [self layoutBandWithIcon:icon top:top body:hasBody ? body : nil color:HTMix(group.color, 0.12 + 0.30 * brightness)];
+        } else {
+            UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[top]];
+            stack.axis = UILayoutConstraintAxisVertical;
+            stack.spacing = style == HTCardStyleLine ? 6 : 3;
+            stack.userInteractionEnabled = NO;
+            stack.translatesAutoresizingMaskIntoConstraints = NO;
+            if (hasBody && style == HTCardStyleLine) {
+                UIView *line = [UIView new];
+                line.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
+                [line.heightAnchor constraintEqualToConstant:1].active = YES;
+                [stack addArrangedSubview:line];
+            }
+            if (hasBody) [stack addArrangedSubview:body];
+            [self layoutStyle:style icon:icon stack:stack frame:frame columnColor:HTMix(group.color, 0.25 + 0.30 * brightness)];
+        }
         [NSLayoutConstraint activateConstraints:@[
-            [icon.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:12],
-            [icon.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-            [icon.widthAnchor constraintEqualToConstant:40],
-            [icon.heightAnchor constraintEqualToConstant:40],
-            [self.heightAnchor constraintGreaterThanOrEqualToConstant:62],
-            [stack.topAnchor constraintGreaterThanOrEqualToAnchor:self.topAnchor constant:10],
-            [stack.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
-            [stack.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:12],
-            [stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14],
+            [icon.widthAnchor constraintEqualToConstant:iconSize],
+            [icon.heightAnchor constraintEqualToConstant:iconSize],
         ]];
         // Thẻ ôm vừa khít nội dung khi nội dung cao hơn mức tối thiểu.
         NSLayoutConstraint *hug = [self.heightAnchor constraintEqualToConstant:0];
         hug.priority = UILayoutPriorityDefaultLow;
         hug.active = YES;
 
-        if (_otp) [self addOTPButtonBeside:body];
+        if (_otp && hasBody) [self addOTPButtonBeside:body];
     }
     return self;
+}
+
+// Dải màu chứa icon, tiêu đề, giờ; nội dung nằm dưới.
+- (void)layoutBandWithIcon:(UIView *)icon top:(UIView *)top body:(UIView *)body color:(UIColor *)color {
+    UIView *band = [UIView new];
+    band.backgroundColor = color;
+    band.userInteractionEnabled = NO;
+    band.translatesAutoresizingMaskIntoConstraints = NO;
+    top.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:band];
+    [band addSubview:icon];
+    [band addSubview:top];
+    [NSLayoutConstraint activateConstraints:@[
+        [band.topAnchor constraintEqualToAnchor:self.topAnchor],
+        [band.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+        [band.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+        [band.heightAnchor constraintEqualToConstant:40],
+        [icon.leadingAnchor constraintEqualToAnchor:band.leadingAnchor constant:11],
+        [icon.centerYAnchor constraintEqualToAnchor:band.centerYAnchor],
+        [top.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:10],
+        [top.trailingAnchor constraintEqualToAnchor:band.trailingAnchor constant:-14],
+        [top.centerYAnchor constraintEqualToAnchor:band.centerYAnchor],
+    ]];
+    if (!body) {
+        [band.bottomAnchor constraintEqualToAnchor:self.bottomAnchor].active = YES;
+        return;
+    }
+    body.userInteractionEnabled = NO;
+    body.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:body];
+    [NSLayoutConstraint activateConstraints:@[
+        [body.topAnchor constraintEqualToAnchor:band.bottomAnchor constant:8],
+        [body.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:14],
+        [body.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14],
+        [body.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-11],
+    ]];
+}
+
+- (void)layoutStyle:(HTCardStyle)style icon:(UIView *)icon stack:(UIView *)stack frame:(UIView *)frame columnColor:(UIColor *)columnColor {
+    if (style == HTCardStyleColumn) {
+        UIView *column = [UIView new];
+        column.backgroundColor = columnColor;
+        column.userInteractionEnabled = NO;
+        column.translatesAutoresizingMaskIntoConstraints = NO;
+        [self addSubview:column];
+        [NSLayoutConstraint activateConstraints:@[
+            [column.topAnchor constraintEqualToAnchor:self.topAnchor],
+            [column.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+            [column.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+            [column.widthAnchor constraintEqualToConstant:60],
+        ]];
+    }
+    [self addSubview:icon];
+    [self addSubview:stack];
+    [NSLayoutConstraint activateConstraints:@[
+        [self.heightAnchor constraintGreaterThanOrEqualToConstant:style == HTCardStyleBubble ? 52 : 62],
+        [stack.topAnchor constraintGreaterThanOrEqualToAnchor:self.topAnchor constant:10],
+        [stack.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+        [stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14],
+    ]];
+    if (style == HTCardStyleBubble) {
+        [NSLayoutConstraint activateConstraints:@[
+            [icon.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+            [icon.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+            [frame.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:8],
+            [frame.topAnchor constraintEqualToAnchor:self.topAnchor],
+            [frame.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+            [frame.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+            [stack.leadingAnchor constraintEqualToAnchor:frame.leadingAnchor constant:14],
+        ]];
+    } else {
+        [NSLayoutConstraint activateConstraints:@[
+            [icon.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:style == HTCardStyleColumn ? 10 : 12],
+            [icon.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+            [stack.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:style == HTCardStyleColumn ? 22 : 12],
+        ]];
+    }
 }
 
 + (UILabel *)label:(NSString *)text font:(UIFont *)font color:(UIColor *)color {
@@ -181,6 +285,113 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
 
 @end
 
+#pragma mark - Hàng vuốt để xóa
+
+static const CGFloat kDeleteWidth = 84;
+
+@interface HTRow : UIView <UIGestureRecognizerDelegate>
+@property (nonatomic, strong) HTCard *card;
+@property (nonatomic, strong) UIButton *deleteButton;
+@property (nonatomic, assign) BOOL open;
+@property (nonatomic, assign) CGFloat startX;
+@property (nonatomic, copy) void (^willOpen)(HTRow *row);
+@property (nonatomic, copy) void (^onDelete)(HTRow *row);
+@end
+
+@implementation HTRow
+
+- (instancetype)initWithCard:(HTCard *)card {
+    if ((self = [super initWithFrame:CGRectZero])) {
+        _card = card;
+        _deleteButton = [UIButton buttonWithType:UIButtonTypeCustom];
+        _deleteButton.backgroundColor = UIColor.systemRedColor;
+        _deleteButton.layer.cornerRadius = 18;
+        _deleteButton.layer.cornerCurve = kCACornerCurveContinuous;
+        _deleteButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+        [_deleteButton setTitle:@"Xóa" forState:UIControlStateNormal];
+        _deleteButton.accessibilityLabel = @"Xóa thông báo này";
+        _deleteButton.alpha = 0;
+        [_deleteButton addTarget:self action:@selector(deleteTapped) forControlEvents:UIControlEventTouchUpInside];
+        _deleteButton.translatesAutoresizingMaskIntoConstraints = NO;
+        card.translatesAutoresizingMaskIntoConstraints = NO;
+        [self addSubview:_deleteButton];
+        [self addSubview:card];
+        [NSLayoutConstraint activateConstraints:@[
+            [card.topAnchor constraintEqualToAnchor:self.topAnchor],
+            [card.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+            [card.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+            [card.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+            [_deleteButton.topAnchor constraintEqualToAnchor:self.topAnchor],
+            [_deleteButton.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+            [_deleteButton.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
+            [_deleteButton.widthAnchor constraintEqualToConstant:kDeleteWidth - 8],
+        ]];
+        UIPanGestureRecognizer *pan = [[UIPanGestureRecognizer alloc] initWithTarget:self action:@selector(handlePan:)];
+        pan.maximumNumberOfTouches = 1;
+        pan.delegate = self;
+        [self addGestureRecognizer:pan];
+
+        // VoiceOver không vuốt được nên có thêm hành động "Xóa".
+        __weak typeof(self) weakSelf = self;
+        card.accessibilityCustomActions = @[[[UIAccessibilityCustomAction alloc] initWithName:@"Xóa" actionHandler:^BOOL(UIAccessibilityCustomAction *action) {
+            [weakSelf deleteTapped];
+            return YES;
+        }]];
+    }
+    return self;
+}
+
+// Chỉ nhận vuốt ngang: sang trái để mở, sang phải để đóng. Vuốt dọc vẫn cuộn danh sách.
+- (BOOL)gestureRecognizerShouldBegin:(UIGestureRecognizer *)gesture {
+    if (![gesture isKindOfClass:UIPanGestureRecognizer.class]) return [super gestureRecognizerShouldBegin:gesture];
+    CGPoint velocity = [(UIPanGestureRecognizer *)gesture velocityInView:self];
+    if (fabs(velocity.x) < fabs(velocity.y) * 1.2) return NO;
+    return self.open || velocity.x < 0;
+}
+
+// Vuốt trái trên màn hình khóa vốn mở camera: bắt cử chỉ đó chờ cử chỉ của thẻ trước.
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)other {
+    return [other isKindOfClass:UIPanGestureRecognizer.class];
+}
+
+- (void)handlePan:(UIPanGestureRecognizer *)pan {
+    if (pan.state == UIGestureRecognizerStateBegan) {
+        self.startX = self.open ? -kDeleteWidth : 0;
+        if (self.willOpen) self.willOpen(self);
+    }
+    CGFloat x = MIN(0, self.startX + [pan translationInView:self].x);
+    if (x < -kDeleteWidth) x = -kDeleteWidth + (x + kDeleteWidth) * 0.25;     // ghì lại khi kéo quá
+    switch (pan.state) {
+        case UIGestureRecognizerStateBegan:
+        case UIGestureRecognizerStateChanged:
+            self.card.transform = CGAffineTransformMakeTranslation(x, 0);
+            self.deleteButton.alpha = MIN(1, -x / (kDeleteWidth * 0.6));
+            break;
+        case UIGestureRecognizerStateEnded: {
+            CGFloat velocity = [pan velocityInView:self].x;
+            [self setOpen:velocity < -300 || (velocity < 300 && x < -kDeleteWidth / 2) animated:YES];
+            break;
+        }
+        default:
+            [self setOpen:NO animated:YES];
+    }
+}
+
+- (void)setOpen:(BOOL)open animated:(BOOL)animated {
+    _open = open;
+    [UIView animateWithDuration:animated ? 0.22 : 0 delay:0
+                        options:UIViewAnimationOptionCurveEaseOut | UIViewAnimationOptionAllowUserInteraction animations:^{
+        self.card.transform = open ? CGAffineTransformMakeTranslation(-kDeleteWidth, 0) : CGAffineTransformIdentity;
+        self.deleteButton.alpha = open ? 1 : 0;
+    } completion:nil];
+}
+
+- (void)deleteTapped {
+    if (self.onDelete) self.onDelete(self);
+}
+
+@end
+
 #pragma mark - Panel
 
 @interface HTPanel ()
@@ -192,6 +403,8 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
 @property (nonatomic, strong) UIView *headerView;
 @property (nonatomic, strong) UILabel *headerLabel;
 @property (nonatomic, strong) UIButton *clearButton;
+@property (nonatomic, strong) UIButton *cancelButton;
+@property (nonatomic, assign) BOOL confirmingClearAll;
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIStackView *cardStack;
 @end
@@ -219,6 +432,17 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
         _clearButton.backgroundColor = [UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:0.94];
         _clearButton.layer.cornerRadius = 16;
         [_clearButton addTarget:self action:@selector(clearTapped) forControlEvents:UIControlEventTouchUpInside];
+        _cancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
+        [_cancelButton setTitle:@"Hủy" forState:UIControlStateNormal];
+        [_cancelButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+        _cancelButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+        _cancelButton.backgroundColor = HTCardBase();
+        _cancelButton.layer.cornerRadius = 16;
+        _cancelButton.hidden = YES;
+        [_cancelButton addTarget:self action:@selector(collapse) forControlEvents:UIControlEventTouchUpInside];
+        [_headerView addSubview:_cancelButton];
+        _headerLabel.adjustsFontSizeToFitWidth = YES;
+        _headerLabel.minimumScaleFactor = 0.7;
         [_headerView addSubview:_headerLabel];
         [_headerView addSubview:_clearButton];
         [self addSubview:_headerView];
@@ -277,6 +501,7 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
 - (void)reload {
     self.groups = [HTStore shared].groups;
     if (![self openGroup]) self.openSection = nil;
+    if (self.groups.count == 0) self.confirmingClearAll = NO;
     if (self.page * (kMaxCells - 1) >= (NSInteger)self.groups.count) self.page = 0;
     [self rebuildIcons];
     [self rebuildCards];
@@ -285,7 +510,8 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
 
 - (void)collapse {
     self.flashToken++;
-    if (!self.openSection && self.page == 0) return;
+    if (!self.openSection && self.page == 0 && !self.confirmingClearAll) return;
+    self.confirmingClearAll = NO;
     self.openSection = nil;
     self.page = 0;
     [self reload];
@@ -293,7 +519,7 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
 
 - (void)flashSection:(NSString *)section {
     // Người dùng đang xem app khác thì không cướp chỗ.
-    if (self.openSection && ![self.openSection isEqualToString:section]) return;
+    if (self.confirmingClearAll || (self.openSection && ![self.openSection isEqualToString:section])) return;
     self.openSection = section;
     [self reload];
     NSUInteger token = ++self.flashToken;
@@ -336,6 +562,9 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
     button.accessibilityIdentifier = group.section;
     button.accessibilityLabel = [NSString stringWithFormat:@"%@, %lu thông báo", group.name, (unsigned long)group.requests.count];
     [button addTarget:self action:@selector(iconTapped:) forControlEvents:UIControlEventTouchUpInside];
+    UILongPressGestureRecognizer *press = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(iconPressed:)];
+    press.minimumPressDuration = 0.4;
+    [button addGestureRecognizer:press];
     if (HTPrefs.shadow) [HTPanel addShadow:button];
 
     UIImageView *image = [[UIImageView alloc] initWithFrame:CGRectMake(0, 0, size, size)];
@@ -369,7 +598,18 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
 - (void)rebuildCards {
     for (UIView *view in self.cardStack.arrangedSubviews.copy) [view removeFromSuperview];
     HTGroup *group = [self openGroup];
-    self.headerView.hidden = self.scrollView.hidden = (group == nil);
+    BOOL confirming = self.confirmingClearAll;
+    self.headerView.hidden = !group && !confirming;
+    self.scrollView.hidden = !group || confirming;
+    self.cancelButton.hidden = !confirming;
+    [self.clearButton setTitle:confirming ? @"Xóa hết" : @"Xóa" forState:UIControlStateNormal];
+    self.clearButton.backgroundColor = confirming ? UIColor.systemRedColor : HTCardBase();
+    if (confirming) {
+        NSUInteger total = 0;
+        for (HTGroup *item in self.groups) total += item.requests.count;
+        self.headerLabel.text = [NSString stringWithFormat:@"Xóa hết %lu thông báo?", (unsigned long)total];
+        return;
+    }
     if (!group) return;
     self.headerLabel.text = group.name;
     NSUInteger shown = 0;
@@ -377,7 +617,14 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
         if (++shown > 30) break;
         HTCard *card = [[HTCard alloc] initWithRequest:request group:group];
         [card addTarget:self action:@selector(cardTapped:) forControlEvents:UIControlEventTouchUpInside];
-        [self.cardStack addArrangedSubview:card];
+        HTRow *row = [[HTRow alloc] initWithCard:card];
+        __weak typeof(self) weakSelf = self;
+        row.willOpen = ^(HTRow *opening) {
+            weakSelf.flashToken++;      // đang thao tác thì đừng tự thu lại
+            [weakSelf closeRowsExcept:opening];
+        };
+        row.onDelete = ^(HTRow *deleting) { [weakSelf clear:@[deleting.card.request]]; };
+        [self.cardStack addArrangedSubview:row];
     }
 }
 
@@ -404,21 +651,24 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
         icons[i].frame = CGRectMake((width - rowWidth) / 2 + column * (size + gap), row * (size + kRowGap), size, size);
     }
 
-    if (self.scrollView.hidden) return;
     CGFloat cardsWidth = width - 2 * kSideMargin;
+    CGFloat headerTop = iconsTop + iconsHeight + 14;
+    CGFloat clearWidth = self.confirmingClearAll ? 80 : 60;
+    CGFloat cancelWidth = self.confirmingClearAll ? 64 : 0;     // gồm cả khoảng hở 8pt
+    self.headerView.frame = CGRectMake(kSideMargin, headerTop, cardsWidth, 32);
+    self.clearButton.frame = CGRectMake(cardsWidth - clearWidth, 0, clearWidth, 32);
+    self.cancelButton.frame = CGRectMake(cardsWidth - clearWidth - cancelWidth, 0, 56, 32);
+    self.headerLabel.frame = CGRectMake(4, 0, cardsWidth - clearWidth - cancelWidth - 16, 32);
+    if (self.scrollView.hidden) return;
     CGFloat contentHeight = [self.cardStack systemLayoutSizeFittingSize:CGSizeMake(cardsWidth, 0)
                                           withHorizontalFittingPriority:UILayoutPriorityRequired
                                                 verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
-    CGFloat headerTop = iconsTop + iconsHeight + 14;
     CGFloat cardsTop = headerTop + 40;
     CGFloat cardsHeight = MIN(contentHeight, MAX(80, height - self.bottomInset - cardsTop));
     self.cardStack.frame = CGRectMake(0, 0, cardsWidth, contentHeight);
     self.scrollView.contentSize = CGSizeMake(cardsWidth, contentHeight);
     self.scrollView.scrollEnabled = contentHeight > cardsHeight + 1;
-    self.headerView.frame = CGRectMake(kSideMargin, headerTop, cardsWidth, 32);
     self.scrollView.frame = CGRectMake(kSideMargin, cardsTop, cardsWidth, cardsHeight);
-    self.clearButton.frame = CGRectMake(cardsWidth - 60, 0, 60, 32);
-    self.headerLabel.frame = CGRectMake(4, 0, cardsWidth - 76, 32);
 }
 
 #pragma mark Chạm
@@ -426,6 +676,7 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
 - (void)iconTapped:(UIButton *)button {
     self.flashToken++;
     NSString *section = button.accessibilityIdentifier;
+    self.confirmingClearAll = NO;
     self.openSection = [section isEqualToString:self.openSection] ? nil : section;
     self.scrollView.contentOffset = CGPointZero;
     [self reload];
@@ -433,18 +684,72 @@ static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút
 
 - (void)moreTapped {
     self.flashToken++;
+    self.confirmingClearAll = NO;
     self.openSection = nil;
     self.page++;        // reload tự quay về 0 khi hết trang
     [self reload];
 }
 
+// Nhấn giữ icon: hỏi lại rồi mới xóa hết, thay cho nút X của iOS.
+- (void)iconPressed:(UILongPressGestureRecognizer *)press {
+    if (press.state != UIGestureRecognizerStateBegan) return;
+    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
+    NSUInteger token = ++self.flashToken;
+    self.confirmingClearAll = YES;
+    // Chờ cử chỉ kết thúc mới dựng lại icon, vì icon đang giữ cử chỉ này.
+    dispatch_async(dispatch_get_main_queue(), ^{
+        [self rebuildCards];
+        [self setNeedsLayout];
+    });
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        if (weakSelf.flashToken == token) [weakSelf collapse];
+    });
+}
+
 - (void)clearTapped {
+    self.flashToken++;
+    if (self.confirmingClearAll) {
+        NSMutableArray *all = [NSMutableArray array];
+        for (HTGroup *group in self.groups) [all addObjectsFromArray:group.requests];
+        self.confirmingClearAll = NO;
+        [self clear:all];
+        [self rebuildCards];
+        [self setNeedsLayout];
+        return;
+    }
     HTGroup *group = [self openGroup];
-    if (group) [[HTStore shared] clear:group];
+    if (group) [self clear:group.requests.copy];
+}
+
+- (void)clear:(NSArray *)requests {
+    HTStore *store = [HTStore shared];
+    [store clearRequests:requests];
+    // iOS không xóa thì báo ngay trên màn hình, khỏi phải đọc log.
+    __weak typeof(self) weakSelf = self;
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        BOOL remains = NO;
+        for (id request in requests) remains |= [store contains:request];
+        if (!remains) return;
+        weakSelf.headerView.hidden = NO;
+        weakSelf.headerLabel.text = [@"Chưa xóa được: " stringByAppendingString:store.lastError ?: @"iOS không phản hồi"];
+        [weakSelf setNeedsLayout];
+    });
+}
+
+- (void)closeRowsExcept:(HTRow *)except {
+    for (UIView *view in self.cardStack.arrangedSubviews) {
+        if (view != except && [view isKindOfClass:HTRow.class] && ((HTRow *)view).open) [(HTRow *)view setOpen:NO animated:YES];
+    }
 }
 
 - (void)cardTapped:(HTCard *)card {
     self.flashToken++;
+    // Đang lộ nút Xóa thì chạm thẻ chỉ để đóng lại.
+    if ([card.superview isKindOfClass:HTRow.class] && ((HTRow *)card.superview).open) {
+        [(HTRow *)card.superview setOpen:NO animated:YES];
+        return;
+    }
     [[HTStore shared] open:card.request];
 }
 

@@ -9,6 +9,7 @@
 static HTPanel *sPanel;
 static __weak UIViewController *sHost;          // CSCombinedListViewController
 static NSHashTable<UIView *> *sCells;           // các ô thông báo gốc đang tồn tại
+static NSHashTable<UIView *> *sHeaders;         // dòng "Trung tâm thông báo" và nút X
 static BOOL sReady;                             // đủ hook bắt buộc thì tweak mới hoạt động
 
 #pragma mark - Ẩn/hiện danh sách gốc
@@ -18,6 +19,19 @@ static id HTRequestOfCell(UIView *cell) {
     return HTGet(controller, @"notificationRequest") ?: HTIvar(controller, "_notificationRequest");
 }
 
+// Chỉ hiện lại những view do chính tweak này ẩn.
+static void HTSetHidden(UIView *view, BOOL hide) {
+    static char key;
+    BOOL wasHidden = [objc_getAssociatedObject(view, &key) boolValue];
+    if (hide) {
+        view.hidden = YES;
+        if (!wasHidden) objc_setAssociatedObject(view, &key, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    } else if (wasHidden) {
+        view.hidden = NO;
+        objc_setAssociatedObject(view, &key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
+    }
+}
+
 // Chỉ ẩn ô gốc khi chắc chắn thông báo đó đang có trong hàng icon.
 static void HTUpdateCell(UIView *cell) {
     BOOL hide = NO;
@@ -25,19 +39,17 @@ static void HTUpdateCell(UIView *cell) {
         id request = HTRequestOfCell(cell);
         hide = request && [[HTStore shared] contains:request];
     }
-    static char key;
-    BOOL wasHidden = [objc_getAssociatedObject(cell, &key) boolValue];
-    if (hide) {
-        cell.hidden = YES;
-        if (!wasHidden) objc_setAssociatedObject(cell, &key, @YES, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    } else if (wasHidden) {
-        cell.hidden = NO;
-        objc_setAssociatedObject(cell, &key, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
-    }
+    HTSetHidden(cell, hide);
+}
+
+// Hàng icon nằm đúng chỗ dòng "Trung tâm thông báo" nên ẩn dòng đó khi có icon.
+static void HTUpdateHeader(UIView *header) {
+    HTSetHidden(header, sReady && HTPrefs.enabled && sPanel.window && [HTStore shared].groups.count > 0);
 }
 
 static void HTUpdateAllCells(void) {
     for (UIView *cell in sCells.allObjects) HTUpdateCell(cell);
+    for (UIView *header in sHeaders.allObjects) HTUpdateHeader(header);
 }
 
 #pragma mark - Vị trí
@@ -139,6 +151,13 @@ static void hook_cellLayout(UIView *self, SEL _cmd) {
     HTUpdateCell(self);
 }
 
+static void (*orig_headerLayout)(UIView *, SEL);
+static void hook_headerLayout(UIView *self, SEL _cmd) {
+    orig_headerLayout(self, _cmd);
+    [sHeaders addObject:self];
+    HTUpdateHeader(self);
+}
+
 #pragma mark - Cài hook
 
 // Chỉ hook khi class và hàm có thật với đúng số tham số; thiếu thì ghi log.
@@ -160,6 +179,7 @@ __attribute__((constructor)) static void HTInit(void) {
     @autoreleasepool {
         [HTPrefs reload];
         sCells = [NSHashTable weakObjectsHashTable];
+        sHeaders = [NSHashTable weakObjectsHashTable];
 
         const char *list = "NCNotificationStructuredListViewController";
         const char *host = "CSCombinedListViewController";
@@ -173,6 +193,7 @@ __attribute__((constructor)) static void HTInit(void) {
         HTHook(host, @"viewWillAppear:", 1, (IMP)hook_hostAppear, &orig_hostAppear);
         HTHook(host, @"viewDidDisappear:", 1, (IMP)hook_hostDisappear, &orig_hostDisappear);
         HTHook("NCNotificationListCell", @"layoutSubviews", 0, (IMP)hook_cellLayout, &orig_cellLayout);
+        HTHook("NCNotificationListSectionHeaderView", @"layoutSubviews", 0, (IMP)hook_headerLayout, &orig_headerLayout);
 
         sReady = ok;
         HTLog(@"Khởi động, sẵn sàng = %d", sReady);

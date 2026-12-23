@@ -28,6 +28,7 @@ NSString *HTString(id value) {
 
 static BOOL sEnabled = YES, sPrivacy = YES, sAutoExpand = YES, sShadow = YES, sOTP = YES;
 static CGFloat sIconScale = 0.7, sTopOffset = 222;
+static NSInteger sStyle = HTCardStyleLine;
 
 @implementation HTPrefs
 
@@ -43,6 +44,7 @@ static CGFloat sIconScale = 0.7, sTopOffset = 222;
     sAutoExpand = [([self number:@"autoExpand"] ?: @YES) boolValue];
     sShadow = [([self number:@"shadow"] ?: @YES) boolValue];
     sIconScale = MIN(MAX([([self number:@"iconPercent"] ?: @70) doubleValue], 60), 100) / 100.0;
+    sStyle = MIN(MAX([([self number:@"style"] ?: @0) integerValue], HTCardStyleLine), HTCardStyleBubble);
     sOTP = [([self number:@"otp"] ?: @YES) boolValue];
     sTopOffset = MIN(MAX([([self number:@"topOffset"] ?: @222) doubleValue], 120), 500);
 }
@@ -53,6 +55,7 @@ static CGFloat sIconScale = 0.7, sTopOffset = 222;
 + (BOOL)shadow { return sShadow; }
 + (CGFloat)iconScale { return sIconScale; }
 + (BOOL)otp { return sOTP; }
++ (NSInteger)style { return sStyle; }
 + (CGFloat)topOffset { return sTopOffset; }
 
 @end
@@ -226,18 +229,21 @@ static CGFloat sIconScale = 0.7, sTopOffset = 222;
 #pragma mark Hành động
 
 // Nhờ chính iOS xóa. Danh sách của tweak chỉ đổi khi iOS báo lại là đã xóa.
-- (void)clear:(HTGroup *)group {
+- (void)clearRequests:(NSArray *)requests {
+    self.lastError = nil;
+    if (requests.count == 0) return;
     id controller = self.listController;
     id delegate = HTGet(controller, @"delegate");
     SEL selector = NSSelectorFromString(@"notificationStructuredListViewController:requestsClearingNotificationRequests:");
     if (![delegate respondsToSelector:selector]) {
+        self.lastError = [NSString stringWithFormat:@"thiếu hàm ở %@", delegate ? NSStringFromClass([delegate class]) : @"(trống)"];
         HTLog(@"Không xóa được: %@ không có %@", [delegate class], NSStringFromSelector(selector));
         return;
     }
-    NSArray *requests = group.requests.copy;
     @try {
         ((void (*)(id, SEL, id, id))objc_msgSend)(delegate, selector, controller, requests);
     } @catch (NSException *exception) {
+        self.lastError = exception.name;
         HTLog(@"Xóa lỗi: %@", exception);
     }
 }

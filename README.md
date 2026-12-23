@@ -5,7 +5,9 @@ Gom thông báo trên màn hình khóa iOS 16 thành hàng icon theo từng app 
 - Tối đa 6 icon một hàng, 2 hàng, hàng cuối cân giữa. Nhiều hơn 12 app thì có ô "+N".
 - Chạm icon để xem thông báo, chạm thẻ để mở, "Xóa" để dọn cả app.
 - Hàng icon nằm dưới đồng hồ, thẻ có viền và tiêu đề theo màu icon app.
-- Tin quá 6 giờ thì mờ viền; tin có mã OTP thì có nút copy (tự xóa khỏi clipboard sau 2 phút).
+- 5 kiểu thẻ: Đường kẻ, Dải nền, Nhuộm màu, Cột icon, Bong bóng. Viền sáng tối theo tin mới cũ.
+- Vuốt thẻ sang trái để xóa một thông báo, nhấn giữ icon để xóa hết.
+- Tin có mã OTP thì có nút copy (tự xóa khỏi clipboard sau 2 phút).
 - Ẩn nội dung khi máy còn khóa.
 - Chỉnh cỡ icon (60-100%), vị trí, bóng mờ trong Cài đặt > TbaoHTPN.
 

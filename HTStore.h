@@ -16,9 +16,18 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) BOOL shadow;
 @property (class, nonatomic, readonly) CGFloat iconScale;       // 0.6 - 1.0
 @property (class, nonatomic, readonly) BOOL otp;
+@property (class, nonatomic, readonly) NSInteger style;         // HTCardStyle
 @property (class, nonatomic, readonly) CGFloat topOffset;       // vị trí hàng icon, tính từ đỉnh màn hình
 + (void)reload;
 @end
+
+typedef NS_ENUM(NSInteger, HTCardStyle) {
+    HTCardStyleLine = 0,    // đường kẻ
+    HTCardStyleBand,        // tiêu đề có dải nền
+    HTCardStyleTint,        // nhuộm màu cả thẻ
+    HTCardStyleColumn,      // cột icon liền khối
+    HTCardStyleBubble,      // bong bóng chat
+};
 
 #pragma mark - Dữ liệu
 
@@ -39,7 +48,8 @@ NSString *HTString(id value);
 - (void)add:(id)request;
 - (void)replace:(id)request;
 - (void)remove:(id)request;
-- (void)clear:(HTGroup *)group;
+- (void)clearRequests:(NSArray *)requests;
+@property (nonatomic, copy) NSString *lastError;    // lý do lần xóa gần nhất không gọi được
 - (void)open:(id)request;
 
 + (BOOL)deviceUnlocked;
