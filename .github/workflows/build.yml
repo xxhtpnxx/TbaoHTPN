@@ -1,16 +1,16 @@
 name: Build deb
-on: [push, workflow_dispatch]
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write   # để đăng .deb lên Releases
 
 jobs:
   build:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-15, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    # Máy Mac ARM của GitHub hay hết chỗ nên dùng máy Intel.
+    runs-on: macos-15-intel
     env:
       THEOS: ${{ github.workspace }}/theos
     steps:
@@ -23,8 +23,26 @@ jobs:
       - run: command -v ldid && command -v gmake && command -v xz
       - run: git clone --recursive --depth 1 --shallow-submodules https://github.com/theos/theos.git "$THEOS"
       - run: gmake package FINALPACKAGE=1
+      - name: Check binary
+        run: |
+          DYLIB=$(find .theos/_ -name 'TbaoHTPN.dylib' | head -1)
+          lipo -info "$DYLIB"
+          otool -arch arm64e -h "$DYLIB"
+          # ABI arm64e mới có cờ 0x80; thiếu cờ này thì iOS 16 không dùng được.
+          otool -arch arm64e -h "$DYLIB" | grep -q '0x8[0-9a-f]'
+          find .theos/_ -type f
+          test -n "$(find .theos/_ -path '*PreferenceLoader/Preferences/TbaoHTPN.plist')"
       - uses: actions/upload-artifact@v4
         with:
-          name: TbaoHTPN-deb-${{ matrix.os }}
+          name: TbaoHTPN-deb
           path: packages/*.deb
           if-no-files-found: error
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -n 's/^Version: //p' control)
+          gh release create "v$VERSION-$GITHUB_RUN_NUMBER" packages/*.deb \
+            --target "$GITHUB_SHA" \
+            --title "TbaoHTPN $VERSION (build $GITHUB_RUN_NUMBER)" \
+            --notes "Bản thử nghiệm cho iOS 16 rootless. Cần PreferenceLoader."

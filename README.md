@@ -9,7 +9,7 @@ Gom thông báo trên màn hình khóa iOS 16 thành hàng icon theo từng app 
 
 ## Build
 
-Mỗi lần push, GitHub Actions tự build. Vào tab Actions, mở lần chạy mới nhất, tải một trong hai file `TbaoHTPN-deb-...`.
+Mỗi lần push lên `main`, GitHub Actions tự build và đăng file .deb vào mục Releases.
 
 Trên máy Mac có Theos: `make package FINALPACKAGE=1`.
 
