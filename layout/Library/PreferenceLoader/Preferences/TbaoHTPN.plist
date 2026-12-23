@@ -38,14 +38,14 @@
 		</dict>
 		<dict>
 			<key>cell</key><string>PSGroupCell</string>
-			<key>label</key><string>Khoảng cách tới đáy màn hình</string>
+			<key>label</key><string>Vị trí hàng icon (tính từ đỉnh màn hình)</string>
 		</dict>
 		<dict>
 			<key>cell</key><string>PSSliderCell</string>
-			<key>key</key><string>bottomOffset</string>
-			<key>min</key><real>40</real>
-			<key>max</key><real>400</real>
-			<key>default</key><real>125</real>
+			<key>key</key><string>topOffset</string>
+			<key>min</key><real>120</real>
+			<key>max</key><real>500</real>
+			<key>default</key><real>222</real>
 			<key>showValue</key><true/>
 			<key>defaults</key><string>com.htpn.tbaohtpn</string>
 			<key>PostNotification</key><string>com.htpn.tbaohtpn/reload</string>
@@ -66,6 +66,14 @@
 			<key>cell</key><string>PSSwitchCell</string>
 			<key>label</key><string>Tự bung thông báo mới</string>
 			<key>key</key><string>autoExpand</string>
+			<key>default</key><true/>
+			<key>defaults</key><string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key><string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key><string>PSSwitchCell</string>
+			<key>label</key><string>Nút copy mã OTP</string>
+			<key>key</key><string>otp</string>
 			<key>default</key><true/>
 			<key>defaults</key><string>com.htpn.tbaohtpn</string>
 			<key>PostNotification</key><string>com.htpn.tbaohtpn/reload</string>

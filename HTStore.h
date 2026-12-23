@@ -15,7 +15,8 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) BOOL autoExpand;
 @property (class, nonatomic, readonly) BOOL shadow;
 @property (class, nonatomic, readonly) CGFloat iconScale;       // 0.6 - 1.0
-@property (class, nonatomic, readonly) CGFloat bottomOffset;
+@property (class, nonatomic, readonly) BOOL otp;
+@property (class, nonatomic, readonly) CGFloat topOffset;       // vị trí hàng icon, tính từ đỉnh màn hình
 + (void)reload;
 @end
 
@@ -25,6 +26,7 @@ NSString *HTString(id value);
 @property (nonatomic, copy) NSString *section;      // thường là bundle id
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, strong) UIImage *icon;
+@property (nonatomic, strong) UIColor *color;       // màu chủ đạo của icon, đã làm sáng cho dễ đọc trên nền tối
 @property (nonatomic, strong) NSMutableArray *requests;     // NCNotificationRequest, mới nhất trước
 @end
 
@@ -42,4 +44,5 @@ NSString *HTString(id value);
 
 + (BOOL)deviceUnlocked;
 + (BOOL)contentHiddenFor:(id)request;
++ (NSString *)otpInText:(NSString *)text;           // nil nếu không có mã xác thực
 @end

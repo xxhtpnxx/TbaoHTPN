@@ -26,8 +26,8 @@ NSString *HTString(id value) {
 
 #pragma mark - Cài đặt
 
-static BOOL sEnabled = YES, sPrivacy = YES, sAutoExpand = YES, sShadow = YES;
-static CGFloat sIconScale = 0.7, sBottomOffset = 125;
+static BOOL sEnabled = YES, sPrivacy = YES, sAutoExpand = YES, sShadow = YES, sOTP = YES;
+static CGFloat sIconScale = 0.7, sTopOffset = 222;
 
 @implementation HTPrefs
 
@@ -43,7 +43,8 @@ static CGFloat sIconScale = 0.7, sBottomOffset = 125;
     sAutoExpand = [([self number:@"autoExpand"] ?: @YES) boolValue];
     sShadow = [([self number:@"shadow"] ?: @YES) boolValue];
     sIconScale = MIN(MAX([([self number:@"iconPercent"] ?: @70) doubleValue], 60), 100) / 100.0;
-    sBottomOffset = MIN(MAX([([self number:@"bottomOffset"] ?: @125) doubleValue], 40), 400);
+    sOTP = [([self number:@"otp"] ?: @YES) boolValue];
+    sTopOffset = MIN(MAX([([self number:@"topOffset"] ?: @222) doubleValue], 120), 500);
 }
 
 + (BOOL)enabled { return sEnabled; }
@@ -51,7 +52,8 @@ static CGFloat sIconScale = 0.7, sBottomOffset = 125;
 + (BOOL)autoExpand { return sAutoExpand; }
 + (BOOL)shadow { return sShadow; }
 + (CGFloat)iconScale { return sIconScale; }
-+ (CGFloat)bottomOffset { return sBottomOffset; }
++ (BOOL)otp { return sOTP; }
++ (CGFloat)topOffset { return sTopOffset; }
 
 @end
 
@@ -62,7 +64,7 @@ static CGFloat sIconScale = 0.7, sBottomOffset = 125;
 
 @interface HTStore ()
 @property (nonatomic, strong) NSMutableDictionary<NSString *, id> *requests;    // khóa -> request
-@property (nonatomic, strong) NSMutableDictionary<NSString *, NSArray *> *appInfo;  // section -> @[tên, icon]
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSArray *> *appInfo;  // section -> @[tên, icon, màu]
 @end
 
 @implementation HTStore
@@ -136,6 +138,7 @@ static CGFloat sIconScale = 0.7, sBottomOffset = 125;
             NSArray *info = [self infoFor:section request:request];
             group.name = info[0];
             group.icon = info[1];
+            group.color = info[2];
             bySection[section] = group;
             [groups addObject:group];
         }
@@ -166,9 +169,58 @@ static CGFloat sIconScale = 0.7, sBottomOffset = 125;
     if (!icon) icon = HTGet(content, @"icon");
     if (![icon isKindOfClass:UIImage.class]) icon = [UIImage systemImageNamed:@"bell.badge.fill"];
 
-    NSArray *info = @[name, icon ?: [UIImage new]];
+    NSArray *info = @[name, icon ?: [UIImage new], [HTStore colorOfIcon:icon]];
     self.appInfo[section] = info;
     return info;
+}
+
+// Màu chủ đạo: gom các điểm ảnh có màu theo sắc độ, lấy nhóm lớn nhất. Icon đen trắng thì trả xám sáng.
++ (UIColor *)colorOfIcon:(UIImage *)icon {
+    UIColor *gray = [UIColor colorWithWhite:0.78 alpha:1];
+    if (!icon) return gray;
+    enum { N = 32, BINS = 24 };
+    static uint8_t pixels[N * N * 4];       // chỉ gọi trên main thread
+    memset(pixels, 0, sizeof(pixels));
+    CGColorSpaceRef space = CGColorSpaceCreateDeviceRGB();
+    CGContextRef context = CGBitmapContextCreate(pixels, N, N, 8, N * 4, space,
+        (CGBitmapInfo)kCGImageAlphaPremultipliedLast | kCGBitmapByteOrder32Big);
+    CGColorSpaceRelease(space);
+    if (!context) return gray;
+    UIGraphicsPushContext(context);
+    [icon drawInRect:CGRectMake(0, 0, N, N)];
+    UIGraphicsPopContext();
+    CGContextRelease(context);
+
+    CGFloat weight[BINS] = {0}, red[BINS] = {0}, green[BINS] = {0}, blue[BINS] = {0};
+    int opaque = 0, count[BINS] = {0};
+    for (int i = 0; i < N * N; i++) {
+        uint8_t *p = pixels + i * 4;
+        if (p[3] < 200) continue;
+        opaque++;
+        CGFloat r = p[0] / 255.0, g = p[1] / 255.0, b = p[2] / 255.0;
+        CGFloat high = MAX(r, MAX(g, b)), low = MIN(r, MIN(g, b)), delta = high - low;
+        if (high < 0.25 || delta / high < 0.3) continue;    // gần đen, trắng, xám
+        CGFloat hue = high == r ? (g - b) / delta : high == g ? 2 + (b - r) / delta : 4 + (r - g) / delta;
+        if (hue < 0) hue += 6;
+        int bin = MIN((int)(hue / 6 * BINS), BINS - 1);
+        CGFloat w = delta;
+        weight[bin] += w; red[bin] += r * w; green[bin] += g * w; blue[bin] += b * w;
+        count[bin]++;
+    }
+    int best = 0;
+    for (int i = 1; i < BINS; i++) if (weight[i] > weight[best]) best = i;
+    if (opaque == 0 || count[best] < opaque * 0.06) return gray;
+
+    CGFloat r = red[best] / weight[best], g = green[best] / weight[best], b = blue[best] / weight[best];
+    // Pha thêm trắng tới khi đủ sáng để đọc chữ trên nền thẻ tối.
+    for (int i = 0; i < 20 && [self luminanceR:r g:g b:b] < 0.32; i++) {
+        r += (1 - r) * 0.08; g += (1 - g) * 0.08; b += (1 - b) * 0.08;
+    }
+    return [UIColor colorWithRed:r green:g blue:b alpha:1];
+}
+
++ (CGFloat)luminanceR:(CGFloat)r g:(CGFloat)g b:(CGFloat)b {
+    return 0.2126 * pow(r, 2.2) + 0.7152 * pow(g, 2.2) + 0.0722 * pow(b, 2.2);
 }
 
 #pragma mark Hành động
@@ -206,6 +258,42 @@ static CGFloat sIconScale = 0.7, sBottomOffset = 125;
     } @catch (NSException *exception) {
         HTLog(@"Mở lỗi: %@", exception);
     }
+}
+
+#pragma mark Mã OTP
+
+// Cần có từ khóa về mã xác thực; nếu có nhiều số thì lấy số gần từ khóa nhất.
++ (NSString *)otpInText:(NSString *)text {
+    if (text.length == 0 || text.length > 1000) return nil;
+    static NSRegularExpression *keyword, *number;
+    static dispatch_once_t once;
+    dispatch_once(&once, ^{
+        keyword = [NSRegularExpression regularExpressionWithPattern:
+            @"\\b(?:otp|passcode|verification|security code|login code|code)\\b|mã (?:otp|xác|bảo mật|đăng nhập|kích hoạt|của bạn|là)|xác (?:thực|minh)|ma (?:otp|xac|bao mat|dang nhap|kich hoat)|验证码|認証コード|인증번호"
+            options:NSRegularExpressionCaseInsensitive error:nil];
+        number = [NSRegularExpression regularExpressionWithPattern:
+            @"(?<![\\d.,/:*#+])(?:\\d{3}[ -]\\d{3}|\\d{4,8})(?!\\d|[ -]\\d|[.,/:]\\d|\\s*(?:đ|vnd|vnđ|usd|%))"
+            options:NSRegularExpressionCaseInsensitive error:nil];
+    });
+    text = text.precomposedStringWithCanonicalMapping;
+    NSRange all = NSMakeRange(0, text.length);
+    NSArray<NSTextCheckingResult *> *keys = [keyword matchesInString:text options:0 range:all];
+    if (keys.count == 0) return nil;
+    NSString *best = nil;
+    NSInteger bestDistance = NSIntegerMax;
+    for (NSTextCheckingResult *match in [number matchesInString:text options:0 range:all]) {
+        for (NSTextCheckingResult *key in keys) {
+            NSInteger distance = match.range.location >= NSMaxRange(key.range)
+                ? (NSInteger)(match.range.location - NSMaxRange(key.range))
+                : (NSInteger)(key.range.location - MIN(NSMaxRange(match.range), key.range.location));
+            if (distance < bestDistance) {
+                bestDistance = distance;
+                best = [text substringWithRange:match.range];
+            }
+        }
+    }
+    best = [best stringByReplacingOccurrencesOfString:@" " withString:@""];
+    return [best stringByReplacingOccurrencesOfString:@"-" withString:@""];
 }
 
 #pragma mark Riêng tư

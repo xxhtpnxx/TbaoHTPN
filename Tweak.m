@@ -42,23 +42,25 @@ static void HTUpdateAllCells(void) {
 
 #pragma mark - Vị trí
 
-// Trình phát nhạc của iOS 16 nằm ở nửa dưới: nếu đang hiện thì đẩy hàng icon lên trên nó.
+// Hàng icon nằm dưới đồng hồ. Phần bung ra dừng lại phía trên trình phát nhạc (nếu đang hiện)
+// hoặc phía trên hai nút đèn pin, camera.
 static void HTPositionPanel(void) {
     UIViewController *host = sHost;
     if (!sPanel || !host) return;
     CGRect bounds = host.view.bounds;
-    CGFloat inset = HTPrefs.bottomOffset;
+    CGFloat inset = 125;
 
     UIViewController *adjunct = HTIvar(host, "_adjunctListViewController");
     if ([adjunct isKindOfClass:UIViewController.class] && adjunct.isViewLoaded) {
         UIView *view = adjunct.view;
         if (view.window && !view.hidden && view.alpha > 0.01 && view.bounds.size.height > 30) {
             CGRect frame = [view convertRect:view.bounds toView:host.view];
-            CGFloat needed = CGRectGetMaxY(bounds) - CGRectGetMinY(frame) + 16;
+            CGFloat needed = CGRectGetMaxY(bounds) - CGRectGetMinY(frame) + 12;
             if (CGRectGetMinY(frame) > bounds.size.height * 0.45 && needed > inset) inset = needed;
         }
     }
     sPanel.frame = bounds;
+    sPanel.topInset = HTPrefs.topOffset;
     sPanel.bottomInset = inset;
 }
 

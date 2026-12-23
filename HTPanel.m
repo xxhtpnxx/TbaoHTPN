@@ -22,13 +22,18 @@ static const NSTimeInterval kFlashDuration = 4;
 
 #pragma mark - Thẻ thông báo
 
+static const NSTimeInterval kOldAge = 6 * 3600;     // quá 6 giờ thì làm mờ
+static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút thì thôi
+
 @interface HTCard : UIControl
 @property (nonatomic, strong) id request;
+@property (nonatomic, copy) NSString *otp;
+@property (nonatomic, strong) UIButton *otpButton;
 @end
 
 @implementation HTCard
 
-- (instancetype)initWithRequest:(id)request appName:(NSString *)appName {
+- (instancetype)initWithRequest:(id)request group:(HTGroup *)group {
     if ((self = [super initWithFrame:CGRectZero])) {
         _request = request;
         BOOL hidden = [HTStore contentHiddenFor:request];
@@ -37,61 +42,127 @@ static const NSTimeInterval kFlashDuration = 4;
         NSString *subtitle = hidden ? nil : HTString(HTGet(content, @"subtitle"));
         NSString *message = hidden ? @"Nội dung đang ẩn" : HTString(HTGet(content, @"message"));
 
-        UIVisualEffectView *blur = [[UIVisualEffectView alloc] initWithEffect:
-            [UIBlurEffect effectWithStyle:UIBlurEffectStyleSystemThinMaterial]];
-        blur.userInteractionEnabled = NO;
-        blur.layer.cornerRadius = 18;
-        blur.layer.cornerCurve = kCACornerCurveContinuous;
-        blur.clipsToBounds = YES;
-        blur.translatesAutoresizingMaskIntoConstraints = NO;
-        [self addSubview:blur];
+        id date = HTGet(request, @"timestamp");
+        NSTimeInterval age = [date isKindOfClass:NSDate.class] ? -[(NSDate *)date timeIntervalSinceNow] : 0;
+        BOOL old = age > kOldAge;
+        UIColor *tint = old ? [UIColor colorWithWhite:0.82 alpha:1] : group.color;
+        if (!hidden && HTPrefs.otp && age < kOTPAge) {
+            _otp = [HTStore otpInText:[@[title ?: @"", subtitle ?: @"", message ?: @""] componentsJoinedByString:@"\n"]];
+        }
 
-        UILabel *titleLabel = [UILabel new];
-        titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightSemibold];
-        titleLabel.text = title ?: appName;
+        self.backgroundColor = [UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:0.94];
+        self.layer.cornerRadius = 18;
+        self.layer.cornerCurve = kCACornerCurveContinuous;
+        self.layer.borderWidth = 1.5;
+        self.layer.borderColor = (old ? [UIColor colorWithWhite:0.32 alpha:1] : group.color).CGColor;
 
-        UILabel *timeLabel = [UILabel new];
-        timeLabel.font = [UIFont systemFontOfSize:12];
-        timeLabel.textColor = UIColor.secondaryLabelColor;
-        timeLabel.text = [HTCard timeText:HTGet(request, @"timestamp")];
+        UIImageView *icon = [[UIImageView alloc] initWithImage:group.icon];
+        icon.contentMode = UIViewContentModeScaleAspectFit;
+        icon.tintColor = UIColor.whiteColor;
+        icon.layer.cornerRadius = 40 * 0.225;
+        icon.layer.cornerCurve = kCACornerCurveContinuous;
+        icon.clipsToBounds = YES;
+        icon.alpha = old ? 0.7 : 1;
+        icon.translatesAutoresizingMaskIntoConstraints = NO;
+        [self addSubview:icon];
+
+        UILabel *titleLabel = [HTCard label:title ?: group.name font:[UIFont systemFontOfSize:16 weight:UIFontWeightHeavy] color:tint];
+        UILabel *timeLabel = [HTCard label:[HTCard timeText:date] font:[UIFont systemFontOfSize:12]
+                                     color:age < 60 ? tint : [UIColor colorWithWhite:0.72 alpha:1]];
         [timeLabel setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [timeLabel setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-
         UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:@[titleLabel, timeLabel]];
         top.spacing = 8;
+        top.alignment = UIStackViewAlignmentFirstBaseline;
+
         UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[top]];
         stack.axis = UILayoutConstraintAxisVertical;
-        stack.spacing = 2;
+        stack.spacing = 6;
         stack.userInteractionEnabled = NO;
         stack.translatesAutoresizingMaskIntoConstraints = NO;
-
-        if (subtitle) {
-            UILabel *label = [UILabel new];
-            label.font = [UIFont systemFontOfSize:14 weight:UIFontWeightMedium];
-            label.text = subtitle;
-            [stack addArrangedSubview:label];
-        }
-        if (message) {
-            UILabel *label = [UILabel new];
-            label.font = [UIFont systemFontOfSize:14];
-            label.numberOfLines = 3;
-            label.text = message;
-            [stack addArrangedSubview:label];
-        }
         [self addSubview:stack];
 
+        UIStackView *body = [UIStackView new];
+        body.axis = UILayoutConstraintAxisVertical;
+        body.spacing = 2;
+        UIColor *bodyColor = old ? [UIColor colorWithWhite:0.8 alpha:1] : UIColor.whiteColor;
+        if (subtitle) [body addArrangedSubview:[HTCard label:subtitle font:[UIFont systemFontOfSize:14 weight:UIFontWeightSemibold] color:bodyColor]];
+        if (message) {
+            UILabel *label = [HTCard label:message font:[UIFont systemFontOfSize:14] color:bodyColor];
+            label.numberOfLines = 3;
+            [body addArrangedSubview:label];
+        }
+        if (body.arrangedSubviews.count) {
+            UIView *line = [UIView new];
+            line.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
+            [line.heightAnchor constraintEqualToConstant:1].active = YES;
+            [stack addArrangedSubview:line];
+            [stack addArrangedSubview:body];
+        }
+
         [NSLayoutConstraint activateConstraints:@[
-            [blur.topAnchor constraintEqualToAnchor:self.topAnchor],
-            [blur.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
-            [blur.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
-            [blur.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
-            [stack.topAnchor constraintEqualToAnchor:self.topAnchor constant:11],
-            [stack.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-11],
-            [stack.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:14],
+            [icon.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:12],
+            [icon.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+            [icon.widthAnchor constraintEqualToConstant:40],
+            [icon.heightAnchor constraintEqualToConstant:40],
+            [self.heightAnchor constraintGreaterThanOrEqualToConstant:62],
+            [stack.topAnchor constraintGreaterThanOrEqualToAnchor:self.topAnchor constant:10],
+            [stack.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
+            [stack.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:12],
             [stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14],
         ]];
+        // Thẻ ôm vừa khít nội dung khi nội dung cao hơn mức tối thiểu.
+        NSLayoutConstraint *hug = [self.heightAnchor constraintEqualToConstant:0];
+        hug.priority = UILayoutPriorityDefaultLow;
+        hug.active = YES;
+
+        if (_otp) [self addOTPButtonBeside:body];
     }
     return self;
+}
+
++ (UILabel *)label:(NSString *)text font:(UIFont *)font color:(UIColor *)color {
+    UILabel *label = [UILabel new];
+    label.text = text;
+    label.font = font;
+    label.textColor = color;
+    return label;
+}
+
+// Nút nằm ngoài stack (stack không nhận chạm) và chiếm chỗ bên phải phần nội dung.
+- (void)addOTPButtonBeside:(UIStackView *)body {
+    static const CGFloat width = 112, height = 34;
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
+    button.backgroundColor = [UIColor colorWithRed:0.75 green:0.87 blue:0.59 alpha:1];
+    button.layer.cornerRadius = height / 2;
+    button.titleLabel.font = [UIFont monospacedDigitSystemFontOfSize:14 weight:UIFontWeightBold];
+    button.titleLabel.adjustsFontSizeToFitWidth = YES;
+    [button setTitleColor:[UIColor colorWithRed:0.09 green:0.2 blue:0.02 alpha:1] forState:UIControlStateNormal];
+    [button setTitle:[@"Copy " stringByAppendingString:self.otp] forState:UIControlStateNormal];
+    button.accessibilityLabel = @"Copy mã xác thực";
+    [button addTarget:self action:@selector(copyOTP) forControlEvents:UIControlEventTouchUpInside];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:button];
+    self.otpButton = button;
+
+    body.layoutMarginsRelativeArrangement = YES;
+    body.directionalLayoutMargins = NSDirectionalEdgeInsetsMake(0, 0, 0, width + 10);
+    [NSLayoutConstraint activateConstraints:@[
+        [body.heightAnchor constraintGreaterThanOrEqualToConstant:height],
+        [button.trailingAnchor constraintEqualToAnchor:body.trailingAnchor],
+        [button.centerYAnchor constraintEqualToAnchor:body.centerYAnchor],
+        [button.widthAnchor constraintEqualToConstant:width],
+        [button.heightAnchor constraintEqualToConstant:height],
+    ]];
+}
+
+// Mã chỉ nằm trên máy này và tự biến mất khỏi clipboard sau 2 phút.
+- (void)copyOTP {
+    [UIPasteboard.generalPasteboard setItems:@[@{@"public.utf8-plain-text": self.otp}] options:@{
+        UIPasteboardOptionLocalOnly: @YES,
+        UIPasteboardOptionExpirationDate: [NSDate dateWithTimeIntervalSinceNow:120],
+    }];
+    [self.otpButton setTitle:@"Đã copy" forState:UIControlStateNormal];
 }
 
 + (NSString *)timeText:(id)date {
@@ -130,6 +201,7 @@ static const NSTimeInterval kFlashDuration = 4;
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         _groups = @[];
+        _topInset = 222;
         _bottomInset = 125;
 
         _iconsView = [UIView new];
@@ -144,7 +216,7 @@ static const NSTimeInterval kFlashDuration = 4;
         [_clearButton setTitle:@"Xóa" forState:UIControlStateNormal];
         [_clearButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
         _clearButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
-        _clearButton.backgroundColor = [UIColor colorWithWhite:0 alpha:0.4];
+        _clearButton.backgroundColor = [UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:0.94];
         _clearButton.layer.cornerRadius = 16;
         [_clearButton addTarget:self action:@selector(clearTapped) forControlEvents:UIControlEventTouchUpInside];
         [_headerView addSubview:_headerLabel];
@@ -179,6 +251,12 @@ static const NSTimeInterval kFlashDuration = 4;
 - (void)didMoveToWindow {
     [super didMoveToWindow];
     if (self.window && [HTStore shared].onChange) [HTStore shared].onChange(nil);
+}
+
+- (void)setTopInset:(CGFloat)topInset {
+    if (fabs(_topInset - topInset) < 0.5) return;
+    _topInset = topInset;
+    [self setNeedsLayout];
 }
 
 - (void)setBottomInset:(CGFloat)bottomInset {
@@ -297,7 +375,7 @@ static const NSTimeInterval kFlashDuration = 4;
     NSUInteger shown = 0;
     for (id request in group.requests) {
         if (++shown > 30) break;
-        HTCard *card = [[HTCard alloc] initWithRequest:request appName:group.name];
+        HTCard *card = [[HTCard alloc] initWithRequest:request group:group];
         [card addTarget:self action:@selector(cardTapped:) forControlEvents:UIControlEventTouchUpInside];
         [self.cardStack addArrangedSubview:card];
     }
@@ -317,7 +395,7 @@ static const NSTimeInterval kFlashDuration = 4;
     NSArray<UIView *> *icons = self.iconsView.subviews;
     NSInteger count = icons.count, rows = (count + kPerRow - 1) / kPerRow;
     CGFloat iconsHeight = rows > 0 ? rows * size + (rows - 1) * kRowGap : 0;
-    CGFloat iconsTop = height - self.bottomInset - iconsHeight;
+    CGFloat iconsTop = self.topInset;
     self.iconsView.frame = CGRectMake(0, iconsTop, width, iconsHeight);
     for (NSInteger i = 0; i < count; i++) {
         NSInteger row = i / kPerRow, column = i % kPerRow;
@@ -331,14 +409,14 @@ static const NSTimeInterval kFlashDuration = 4;
     CGFloat contentHeight = [self.cardStack systemLayoutSizeFittingSize:CGSizeMake(cardsWidth, 0)
                                           withHorizontalFittingPriority:UILayoutPriorityRequired
                                                 verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
-    CGFloat bottom = iconsTop - 16;
-    CGFloat limit = MAX(80, bottom - 40 - height * 0.33);      // chừa phần đồng hồ
-    CGFloat cardsHeight = MIN(contentHeight, limit);
+    CGFloat headerTop = iconsTop + iconsHeight + 14;
+    CGFloat cardsTop = headerTop + 40;
+    CGFloat cardsHeight = MIN(contentHeight, MAX(80, height - self.bottomInset - cardsTop));
     self.cardStack.frame = CGRectMake(0, 0, cardsWidth, contentHeight);
     self.scrollView.contentSize = CGSizeMake(cardsWidth, contentHeight);
     self.scrollView.scrollEnabled = contentHeight > cardsHeight + 1;
-    self.scrollView.frame = CGRectMake(kSideMargin, bottom - cardsHeight, cardsWidth, cardsHeight);
-    self.headerView.frame = CGRectMake(kSideMargin, bottom - cardsHeight - 40, cardsWidth, 32);
+    self.headerView.frame = CGRectMake(kSideMargin, headerTop, cardsWidth, 32);
+    self.scrollView.frame = CGRectMake(kSideMargin, cardsTop, cardsWidth, cardsHeight);
     self.clearButton.frame = CGRectMake(cardsWidth - 60, 0, 60, 32);
     self.headerLabel.frame = CGRectMake(4, 0, cardsWidth - 76, 32);
 }
