@@ -32,6 +32,9 @@ jobs:
           otool -arch arm64e -h "$DYLIB" | grep -q '0x8[0-9a-f]'
           find .theos/_ -type f
           test -n "$(find .theos/_ -path '*PreferenceLoader/Preferences/TbaoHTPN.plist')"
+          PREFS=$(find .theos/_ -path '*PreferenceBundles/TbaoHTPNPrefs.bundle/TbaoHTPNPrefs' | head -1)
+          otool -arch arm64e -h "$PREFS" | grep -q '0x8[0-9a-f]'
+          test -f "$(dirname "$PREFS")/Root.plist"
       - uses: actions/upload-artifact@v4
         with:
           name: TbaoHTPN-deb

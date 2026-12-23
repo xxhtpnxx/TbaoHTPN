@@ -1,11 +1,8 @@
 #import "HTClock.h"
 #import "HTStore.h"
 #import "HTLunar.h"
-#import <CoreText/CoreText.h>
+#import "HTFont.h"
 #import <objc/runtime.h>
-
-// Dùng Filza chép font .ttf/.otf vào đây.
-static NSString *const kFontFolder = @"/var/mobile/Documents/TbaoHTPN";
 
 static char kBaseFontKey, kOurFontKey, kBaseHeightKey, kSuffixKey;
 static __weak UIView *sTimeView, *sSubtitleView;
@@ -20,57 +17,17 @@ static void (^sOnChange)(void);
 + (CGFloat)extraHeight { return sExtra; }
 
 + (void)prepareFontFolder {
-    [NSFileManager.defaultManager createDirectoryAtPath:kFontFolder withIntermediateDirectories:YES attributes:nil error:nil];
+    [NSFileManager.defaultManager createDirectoryAtPath:HTFontFolders().firstObject withIntermediateDirectories:YES attributes:nil error:nil];
 }
 
 #pragma mark Font
 
-+ (NSString *)externalFontPath {
-    NSFileManager *files = NSFileManager.defaultManager;
-    NSArray *names = [[files contentsOfDirectoryAtPath:kFontFolder error:nil] sortedArrayUsingSelector:@selector(localizedStandardCompare:)];
-    NSString *wanted = HTPrefs.clockFontName.lastPathComponent.lowercaseString;
-    for (NSString *name in names) {
-        NSString *lower = name.lowercaseString;
-        if (![@[@"ttf", @"otf", @"ttc"] containsObject:lower.pathExtension]) continue;
-        if (wanted.length && ![lower isEqualToString:wanted] && ![lower.stringByDeletingPathExtension isEqualToString:wanted]) continue;
-        return [kFontFolder stringByAppendingPathComponent:name];
-    }
-    return nil;
-}
-
-+ (UIFont *)externalFontOfSize:(CGFloat)size {
-    NSString *path = [self externalFontPath];
-    if (path) {
-        NSNumber *bytes = [NSFileManager.defaultManager attributesOfItemAtPath:path error:nil][NSFileSize];
-        if (bytes.unsignedLongLongValue > 0 && bytes.unsignedLongLongValue < 30ull * 1024 * 1024) {
-            NSArray *descriptors = CFBridgingRelease(CTFontManagerCreateFontDescriptorsFromURL((__bridge CFURLRef)[NSURL fileURLWithPath:path]));
-            if (descriptors.count) {
-                return CFBridgingRelease(CTFontCreateWithFontDescriptor((__bridge CTFontDescriptorRef)descriptors.firstObject, size, NULL));
-            }
-        }
-        HTLog(@"Không đọc được font %@", path);
-    }
-    // Không có tệp: thử coi như tên một font đã cài trong máy.
-    return HTPrefs.clockFontName.length ? [UIFont fontWithName:HTPrefs.clockFontName size:size] : nil;
-}
-
 // nil: giữ font gốc.
 + (UIFont *)fontOfSize:(CGFloat)size {
-    UIFontDescriptorSystemDesign design = nil;
-    UIFontWeight weight = UIFontWeightRegular;
-    switch (HTPrefs.clockFont) {
-        case 1: design = UIFontDescriptorSystemDesignRounded; weight = UIFontWeightBold; break;
-        case 2: design = UIFontDescriptorSystemDesignSerif; weight = UIFontWeightMedium; break;
-        case 3: design = UIFontDescriptorSystemDesignMonospaced; weight = UIFontWeightMedium; break;
-        case 4: return [UIFont fontWithName:@"AvenirNextCondensed-Bold" size:size];
-        case 5: return [UIFont systemFontOfSize:size weight:UIFontWeightThin];
-        case 6: return [UIFont systemFontOfSize:size weight:UIFontWeightBlack];
-        case 7: return [self externalFontOfSize:size];
-        default: return nil;
-    }
-    UIFont *system = [UIFont systemFontOfSize:size weight:weight];
-    UIFontDescriptor *descriptor = [system.fontDescriptor fontDescriptorWithDesign:design];
-    return descriptor ? [UIFont fontWithDescriptor:descriptor size:size] : system;
+    if (HTPrefs.clockFont != HT_FONT_EXTERNAL) return HTFontPreset(HTPrefs.clockFont, size);
+    UIFont *font = HTFontFromFile(HTFontPathNamed(HTPrefs.clockFontName), size);
+    if (!font) HTLog(@"Không đọc được font %@", HTPrefs.clockFontName);
+    return font;
 }
 
 #pragma mark Đồng hồ

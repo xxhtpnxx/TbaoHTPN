@@ -6,8 +6,11 @@ INSTALL_TARGET_PROCESSES = SpringBoard
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = TbaoHTPN
-TbaoHTPN_FILES = Tweak.m HTStore.m HTPanel.m HTClock.m HTLunar.m
+TbaoHTPN_FILES = Tweak.m HTStore.m HTPanel.m HTClock.m HTLunar.m HTFont.m
 TbaoHTPN_CFLAGS = -fobjc-arc
 TbaoHTPN_FRAMEWORKS = UIKit Foundation CoreGraphics QuartzCore CoreText
 
 include $(THEOS_MAKE_PATH)/tweak.mk
+
+SUBPROJECTS += prefs
+include $(THEOS_MAKE_PATH)/aggregate.mk
