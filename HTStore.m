@@ -26,9 +26,10 @@ NSString *HTString(id value) {
 
 #pragma mark - Cài đặt
 
-static BOOL sEnabled = YES, sPrivacy = YES, sAutoExpand = YES, sShadow = YES, sOTP = YES;
+static BOOL sEnabled = YES, sAlwaysShow = NO, sFullWidth = YES, sAutoExpand = YES, sShadow = YES, sOTP = YES;
 static CGFloat sIconScale = 0.7, sTopOffset = 222;
-static NSInteger sStyle = HTCardStyleLine;
+static NSInteger sStyle = HTCardStyleLine, sLines = 3;
+static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner = 0.12, sCardCorner = 10;
 
 @implementation HTPrefs
 
@@ -37,10 +38,24 @@ static NSInteger sStyle = HTCardStyleLine;
     return [value isKindOfClass:NSNumber.class] ? value : nil;
 }
 
++ (CGFloat)value:(NSString *)key fallback:(CGFloat)fallback min:(CGFloat)min max:(CGFloat)max {
+    NSNumber *number = [self number:key];
+    return number ? MIN(MAX(number.doubleValue, min), max) : fallback;
+}
+
 + (void)reload {
     CFPreferencesAppSynchronize(CFSTR("com.htpn.tbaohtpn"));
     sEnabled = [([self number:@"enabled"] ?: @YES) boolValue];
-    sPrivacy = [([self number:@"privacy"] ?: @YES) boolValue];
+    // Bản cũ dùng công tắc "privacy": tắt nghĩa là luôn hiện.
+    NSNumber *show = [self number:@"showContent"];
+    sAlwaysShow = show ? show.integerValue == 1 : ![([self number:@"privacy"] ?: @YES) boolValue];
+    sFullWidth = [([self number:@"fullWidth"] ?: @YES) boolValue];
+    sLines = lround([self value:@"lines" fallback:3 min:2 max:10]);
+    sTitleSize = round([self value:@"titleSize" fallback:16 min:12 max:22]);
+    sBodySize = round([self value:@"bodySize" fallback:14 min:11 max:18]);
+    sCardIconScale = [self value:@"cardIconPercent" fallback:100 min:60 max:150] / 100;
+    sIconCorner = [self value:@"iconCorner" fallback:12 min:0 max:50] / 100;
+    sCardCorner = [self value:@"cardCorner" fallback:10 min:0 max:24];
     sAutoExpand = [([self number:@"autoExpand"] ?: @YES) boolValue];
     sShadow = [([self number:@"shadow"] ?: @YES) boolValue];
     sIconScale = MIN(MAX([([self number:@"iconPercent"] ?: @70) doubleValue], 60), 100) / 100.0;
@@ -50,7 +65,14 @@ static NSInteger sStyle = HTCardStyleLine;
 }
 
 + (BOOL)enabled { return sEnabled; }
-+ (BOOL)privacy { return sPrivacy; }
++ (BOOL)alwaysShow { return sAlwaysShow; }
++ (BOOL)fullWidth { return sFullWidth; }
++ (NSInteger)lines { return sLines; }
++ (CGFloat)titleSize { return sTitleSize; }
++ (CGFloat)bodySize { return sBodySize; }
++ (CGFloat)cardIconScale { return sCardIconScale; }
++ (CGFloat)iconCorner { return sIconCorner; }
++ (CGFloat)cardCorner { return sCardCorner; }
 + (BOOL)autoExpand { return sAutoExpand; }
 + (BOOL)shadow { return sShadow; }
 + (CGFloat)iconScale { return sIconScale; }
@@ -67,7 +89,7 @@ static NSInteger sStyle = HTCardStyleLine;
 
 @interface HTStore ()
 @property (nonatomic, strong) NSMutableDictionary<NSString *, id> *requests;    // khóa -> request
-@property (nonatomic, strong) NSMutableDictionary<NSString *, NSArray *> *appInfo;  // section -> @[tên, icon, màu]
+@property (nonatomic, strong) NSMutableDictionary<NSString *, NSArray *> *appInfo;  // section -> @[tên, icon, màu, icon vuông]
 @end
 
 @implementation HTStore
@@ -142,6 +164,7 @@ static NSInteger sStyle = HTCardStyleLine;
             group.name = info[0];
             group.icon = info[1];
             group.color = info[2];
+            group.squareIcon = info[3];
             bySection[section] = group;
             [groups addObject:group];
         }
@@ -172,9 +195,25 @@ static NSInteger sStyle = HTCardStyleLine;
     if (!icon) icon = HTGet(content, @"icon");
     if (![icon isKindOfClass:UIImage.class]) icon = [UIImage systemImageNamed:@"bell.badge.fill"];
 
-    NSArray *info = @[name, icon ?: [UIImage new], [HTStore colorOfIcon:icon]];
+    NSArray *info = @[name, icon ?: [UIImage new], [HTStore colorOfIcon:icon], [HTStore squareIconFor:section icon:icon]];
     self.appInfo[section] = info;
     return info;
+}
+
+// iOS trả icon đã bo góc sẵn. Xin bản chưa bo; không có thì phóng nhẹ để góc bo nằm ngoài khung.
++ (UIImage *)squareIconFor:(NSString *)section icon:(UIImage *)icon {
+    if (!icon) return [UIImage new];
+    if (icon.isSymbolImage) return icon;
+    SEL selector = NSSelectorFromString(@"_applicationIconImageForBundleIdentifier:roundedCorners:format:scale:");
+    if ([UIImage respondsToSelector:selector] && [UIImage methodSignatureForSelector:selector].numberOfArguments == 6) {
+        UIImage *square = ((UIImage *(*)(id, SEL, id, BOOL, int, CGFloat))objc_msgSend)(UIImage.class, selector, section, NO, 2, UIScreen.mainScreen.scale);
+        if ([square isKindOfClass:UIImage.class] && square.size.width > 0) return square;
+    }
+    CGSize size = icon.size;
+    UIGraphicsImageRenderer *renderer = [[UIGraphicsImageRenderer alloc] initWithSize:size];
+    return [renderer imageWithActions:^(UIGraphicsImageRendererContext *context) {
+        [icon drawInRect:CGRectInset(CGRectMake(0, 0, size.width, size.height), -size.width * 0.055, -size.height * 0.055)];
+    }];
 }
 
 // Màu chủ đạo: gom các điểm ảnh có màu theo sắc độ, lấy nhóm lớn nhất. Icon đen trắng thì trả xám sáng.
@@ -325,7 +364,7 @@ static NSInteger sStyle = HTCardStyleLine;
         NSInteger setting = ((NSInteger (*)(id, SEL))objc_msgSend)(options, selector);
         if (setting == 2) return YES;
     }
-    return HTPrefs.privacy && ![self deviceUnlocked];
+    return !HTPrefs.alwaysShow && ![self deviceUnlocked];
 }
 
 @end

@@ -4,100 +4,360 @@
 <dict>
 	<key>entry</key>
 	<dict>
-		<key>cell</key><string>PSLinkCell</string>
-		<key>label</key><string>TbaoHTPN</string>
+		<key>cell</key>
+		<string>PSLinkCell</string>
+		<key>label</key>
+		<string>TbaoHTPN</string>
 	</dict>
-	<key>title</key><string>TbaoHTPN</string>
+	<key>title</key>
+	<string>TbaoHTPN</string>
 	<key>items</key>
 	<array>
 		<dict>
-			<key>cell</key><string>PSGroupCell</string>
-			<key>footerText</key><string>Tắt đi thì danh sách thông báo gốc của iOS hiện lại ngay.</string>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>footerText</key>
+			<string>Tắt đi thì danh sách thông báo gốc của iOS hiện lại ngay.</string>
 		</dict>
 		<dict>
-			<key>cell</key><string>PSSwitchCell</string>
-			<key>label</key><string>Bật tweak</string>
-			<key>key</key><string>enabled</string>
-			<key>default</key><true/>
-			<key>defaults</key><string>com.htpn.tbaohtpn</string>
-			<key>PostNotification</key><string>com.htpn.tbaohtpn/reload</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>key</key>
+			<string>enabled</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>label</key>
+			<string>Bật tweak</string>
 		</dict>
 		<dict>
-			<key>cell</key><string>PSLinkListCell</string>
-			<key>label</key><string>Kiểu thẻ</string>
-			<key>detail</key><string>PSListItemsController</string>
-			<key>key</key><string>style</string>
-			<key>default</key><integer>0</integer>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Nội dung</string>
+			<key>footerText</key>
+			<string>"Luôn luôn": ai cầm máy cũng đọc được thông báo. Mã OTP vẫn chỉ có nút copy khi đã mở khóa.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>key</key>
+			<string>showContent</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>label</key>
+			<string>Hiện nội dung</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
 			<key>validValues</key>
-			<array><integer>0</integer><integer>1</integer><integer>2</integer><integer>3</integer><integer>4</integer></array>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+			</array>
 			<key>validTitles</key>
-			<array><string>Đường kẻ</string><string>Dải nền</string><string>Nhuộm màu</string><string>Cột icon</string><string>Bong bóng</string></array>
-			<key>defaults</key><string>com.htpn.tbaohtpn</string>
-			<key>PostNotification</key><string>com.htpn.tbaohtpn/reload</string>
+			<array>
+				<string>Khi mở khóa</string>
+				<string>Luôn luôn</string>
+			</array>
 		</dict>
 		<dict>
-			<key>cell</key><string>PSGroupCell</string>
-			<key>label</key><string>Cỡ icon (%)</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>key</key>
+			<string>otp</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>label</key>
+			<string>Nút copy mã OTP</string>
 		</dict>
 		<dict>
-			<key>cell</key><string>PSSliderCell</string>
-			<key>key</key><string>iconPercent</string>
-			<key>min</key><real>60</real>
-			<key>max</key><real>100</real>
-			<key>default</key><real>70</real>
-			<key>showValue</key><true/>
-			<key>defaults</key><string>com.htpn.tbaohtpn</string>
-			<key>PostNotification</key><string>com.htpn.tbaohtpn/reload</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>key</key>
+			<string>autoExpand</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>label</key>
+			<string>Tự bung thông báo mới</string>
 		</dict>
 		<dict>
-			<key>cell</key><string>PSGroupCell</string>
-			<key>label</key><string>Vị trí hàng icon (tính từ đỉnh màn hình)</string>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Khung thông báo</string>
+			<key>footerText</key>
+			<string>Chữ hết chiều ngang áp dụng cho kiểu Đường kẻ và Nhuộm màu.</string>
 		</dict>
 		<dict>
-			<key>cell</key><string>PSSliderCell</string>
-			<key>key</key><string>topOffset</string>
-			<key>min</key><real>120</real>
-			<key>max</key><real>500</real>
-			<key>default</key><real>222</real>
-			<key>showValue</key><true/>
-			<key>defaults</key><string>com.htpn.tbaohtpn</string>
-			<key>PostNotification</key><string>com.htpn.tbaohtpn/reload</string>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>key</key>
+			<string>style</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>label</key>
+			<string>Kiểu thẻ</string>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+				<integer>3</integer>
+				<integer>4</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>Đường kẻ</string>
+				<string>Dải nền</string>
+				<string>Nhuộm màu</string>
+				<string>Cột icon</string>
+				<string>Bong bóng</string>
+			</array>
 		</dict>
 		<dict>
-			<key>cell</key><string>PSGroupCell</string>
-			<key>footerText</key><string>Khi máy còn khóa chỉ hiện tên app và số lượng.</string>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>key</key>
+			<string>fullWidth</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>label</key>
+			<string>Chữ hết chiều ngang</string>
 		</dict>
 		<dict>
-			<key>cell</key><string>PSSwitchCell</string>
-			<key>label</key><string>Ẩn nội dung khi còn khóa</string>
-			<key>key</key><string>privacy</string>
-			<key>default</key><true/>
-			<key>defaults</key><string>com.htpn.tbaohtpn</string>
-			<key>PostNotification</key><string>com.htpn.tbaohtpn/reload</string>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Số dòng trước khi có "Xem thêm"</string>
 		</dict>
 		<dict>
-			<key>cell</key><string>PSSwitchCell</string>
-			<key>label</key><string>Tự bung thông báo mới</string>
-			<key>key</key><string>autoExpand</string>
-			<key>default</key><true/>
-			<key>defaults</key><string>com.htpn.tbaohtpn</string>
-			<key>PostNotification</key><string>com.htpn.tbaohtpn/reload</string>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>lines</string>
+			<key>default</key>
+			<real>3.0</real>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>min</key>
+			<real>2.0</real>
+			<key>max</key>
+			<real>10.0</real>
+			<key>showValue</key>
+			<true/>
 		</dict>
 		<dict>
-			<key>cell</key><string>PSSwitchCell</string>
-			<key>label</key><string>Nút copy mã OTP</string>
-			<key>key</key><string>otp</string>
-			<key>default</key><true/>
-			<key>defaults</key><string>com.htpn.tbaohtpn</string>
-			<key>PostNotification</key><string>com.htpn.tbaohtpn/reload</string>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Cỡ chữ tiêu đề</string>
 		</dict>
 		<dict>
-			<key>cell</key><string>PSSwitchCell</string>
-			<key>label</key><string>Bóng mờ quanh icon</string>
-			<key>key</key><string>shadow</string>
-			<key>default</key><true/>
-			<key>defaults</key><string>com.htpn.tbaohtpn</string>
-			<key>PostNotification</key><string>com.htpn.tbaohtpn/reload</string>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>titleSize</string>
+			<key>default</key>
+			<real>16.0</real>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>min</key>
+			<real>12.0</real>
+			<key>max</key>
+			<real>22.0</real>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Cỡ chữ nội dung</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>bodySize</string>
+			<key>default</key>
+			<real>14.0</real>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>min</key>
+			<real>11.0</real>
+			<key>max</key>
+			<real>18.0</real>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Cỡ icon trong khung (%)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>cardIconPercent</string>
+			<key>default</key>
+			<real>100.0</real>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>min</key>
+			<real>60.0</real>
+			<key>max</key>
+			<real>150.0</real>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Bo góc icon trong khung (0 = vuông)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>iconCorner</string>
+			<key>default</key>
+			<real>12.0</real>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>min</key>
+			<real>0.0</real>
+			<key>max</key>
+			<real>50.0</real>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Bo góc khung (0 = vuông)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>cardCorner</string>
+			<key>default</key>
+			<real>10.0</real>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>min</key>
+			<real>0.0</real>
+			<key>max</key>
+			<real>24.0</real>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Cỡ hàng icon dưới giờ (%)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>iconPercent</string>
+			<key>default</key>
+			<real>70.0</real>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>min</key>
+			<real>60.0</real>
+			<key>max</key>
+			<real>100.0</real>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Vị trí hàng icon (tính từ đỉnh màn hình)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>topOffset</string>
+			<key>default</key>
+			<real>222.0</real>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>min</key>
+			<real>120.0</real>
+			<key>max</key>
+			<real>500.0</real>
+			<key>showValue</key>
+			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>key</key>
+			<string>shadow</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+			<key>label</key>
+			<string>Bóng mờ quanh icon</string>
 		</dict>
 	</array>
 </dict>

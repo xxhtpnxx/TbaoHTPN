@@ -11,11 +11,18 @@ NSString *HTString(id value);
 
 @interface HTPrefs : NSObject
 @property (class, nonatomic, readonly) BOOL enabled;
-@property (class, nonatomic, readonly) BOOL privacy;
+@property (class, nonatomic, readonly) BOOL alwaysShow;         // hiện nội dung cả khi còn khóa
 @property (class, nonatomic, readonly) BOOL autoExpand;
 @property (class, nonatomic, readonly) BOOL shadow;
 @property (class, nonatomic, readonly) CGFloat iconScale;       // 0.6 - 1.0
 @property (class, nonatomic, readonly) BOOL otp;
+@property (class, nonatomic, readonly) BOOL fullWidth;          // icon lên cạnh tiêu đề, chữ hết chiều ngang
+@property (class, nonatomic, readonly) NSInteger lines;
+@property (class, nonatomic, readonly) CGFloat titleSize;
+@property (class, nonatomic, readonly) CGFloat bodySize;
+@property (class, nonatomic, readonly) CGFloat cardIconScale;   // 0.6 - 1.5
+@property (class, nonatomic, readonly) CGFloat iconCorner;      // tỉ lệ bo so với cạnh icon
+@property (class, nonatomic, readonly) CGFloat cardCorner;
 @property (class, nonatomic, readonly) NSInteger style;         // HTCardStyle
 @property (class, nonatomic, readonly) CGFloat topOffset;       // vị trí hàng icon, tính từ đỉnh màn hình
 + (void)reload;
@@ -35,6 +42,7 @@ typedef NS_ENUM(NSInteger, HTCardStyle) {
 @property (nonatomic, copy) NSString *section;      // thường là bundle id
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, strong) UIImage *icon;
+@property (nonatomic, strong) UIImage *squareIcon;  // icon chưa bị bo góc sẵn, để tự bo
 @property (nonatomic, strong) UIColor *color;       // màu chủ đạo của icon, đã làm sáng cho dễ đọc trên nền tối
 @property (nonatomic, strong) NSMutableArray *requests;     // NCNotificationRequest, mới nhất trước
 @end
@@ -45,6 +53,7 @@ typedef NS_ENUM(NSInteger, HTCardStyle) {
 + (instancetype)shared;
 - (NSArray<HTGroup *> *)groups;
 - (BOOL)contains:(id)request;
+- (NSString *)keyOf:(id)request;
 - (void)add:(id)request;
 - (void)replace:(id)request;
 - (void)remove:(id)request;

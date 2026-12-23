@@ -22,6 +22,7 @@ static const NSTimeInterval kFlashDuration = 4;
 
 #pragma mark - Thẻ thông báo
 
+static const CGFloat kOTPWidth = 112;
 static const NSTimeInterval kOTPAge = 30 * 60;      // mã OTP cũ hơn 30 phút thì thôi
 
 // Tin càng cũ thì viền càng tối, nhưng vẫn giữ màu app.
@@ -47,11 +48,12 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
 @property (nonatomic, strong) id request;
 @property (nonatomic, copy) NSString *otp;
 @property (nonatomic, strong) UIButton *otpButton;
+@property (nonatomic, copy) void (^onToggle)(void);     // bấm "Xem thêm" / "Thu gọn"
 @end
 
 @implementation HTCard
 
-- (instancetype)initWithRequest:(id)request group:(HTGroup *)group {
+- (instancetype)initWithRequest:(id)request group:(HTGroup *)group width:(CGFloat)width expanded:(BOOL)expanded {
     if ((self = [super initWithFrame:CGRectZero])) {
         _request = request;
         BOOL hidden = [HTStore contentHiddenFor:request];
@@ -64,7 +66,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         NSTimeInterval age = [date isKindOfClass:NSDate.class] ? -[(NSDate *)date timeIntervalSinceNow] : 0;
         CGFloat brightness = HTBrightness(age);
         HTCardStyle style = HTPrefs.style;
-        if (!hidden && HTPrefs.otp && age < kOTPAge) {
+        if (!hidden && HTPrefs.otp && age < kOTPAge && [HTStore deviceUnlocked]) {
             _otp = [HTStore otpInText:[@[title ?: @"", subtitle ?: @"", message ?: @""] componentsJoinedByString:@"\n"]];
         }
 
@@ -77,7 +79,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
             [self addSubview:frame];
         }
         frame.backgroundColor = style == HTCardStyleTint ? HTMix(group.color, 0.10 + 0.35 * brightness) : HTCardBase();
-        frame.layer.cornerRadius = 18;
+        frame.layer.cornerRadius = HTPrefs.cardCorner;
         frame.layer.cornerCurve = kCACornerCurveContinuous;
         frame.layer.borderWidth = 1.5;
         frame.layer.borderColor = HTMix(group.color, brightness).CGColor;
@@ -86,18 +88,21 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
             frame.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMaxXMaxYCorner;
         }
 
-        CGFloat iconSize = style == HTCardStyleBand ? 26 : 40;
-        UIImageView *icon = [[UIImageView alloc] initWithImage:group.icon];
+        // Icon nằm cạnh tiêu đề (gọn) hoặc đứng riêng bên trái.
+        BOOL inlineIcon = HTPrefs.fullWidth && (style == HTCardStyleLine || style == HTCardStyleTint);
+        BOOL smallIcon = inlineIcon || style == HTCardStyleBand;
+        CGFloat iconSize = round((smallIcon ? 26 : 40) * HTPrefs.cardIconScale);
+        UIImageView *icon = [[UIImageView alloc] initWithImage:style == HTCardStyleBubble ? group.icon : group.squareIcon];
         icon.contentMode = UIViewContentModeScaleAspectFit;
         icon.tintColor = UIColor.whiteColor;
-        icon.layer.cornerRadius = style == HTCardStyleBubble ? iconSize / 2 : iconSize * 0.225;
+        icon.layer.cornerRadius = style == HTCardStyleBubble ? iconSize / 2 : iconSize * HTPrefs.iconCorner;
         icon.layer.cornerCurve = style == HTCardStyleBubble ? kCACornerCurveCircular : kCACornerCurveContinuous;
         icon.clipsToBounds = YES;
         icon.translatesAutoresizingMaskIntoConstraints = NO;
 
         BOOL whiteTitle = style == HTCardStyleBand || style == HTCardStyleTint;
         UIColor *titleColor = whiteTitle ? UIColor.whiteColor : HTMix(group.color, MAX(brightness, 0.85));
-        UILabel *titleLabel = [HTCard label:title ?: group.name font:[UIFont systemFontOfSize:16 weight:UIFontWeightHeavy] color:titleColor];
+        UILabel *titleLabel = [HTCard label:title ?: group.name font:[UIFont systemFontOfSize:HTPrefs.titleSize weight:UIFontWeightHeavy] color:titleColor];
         UILabel *timeLabel = [HTCard label:[HTCard timeText:date] font:[UIFont systemFontOfSize:12]
                                      color:[UIColor colorWithWhite:whiteTitle ? 0.92 : 0.75 alpha:1]];
         [timeLabel setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
@@ -106,23 +111,44 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         top.spacing = 8;
         top.alignment = UIStackViewAlignmentFirstBaseline;
 
+        UIView *moreSpace = nil;     // chỗ dành cho nút "Xem thêm"
         UIStackView *body = [UIStackView new];
         body.axis = UILayoutConstraintAxisVertical;
         body.spacing = 2;
-        if (subtitle) [body addArrangedSubview:[HTCard label:subtitle font:[UIFont systemFontOfSize:14 weight:UIFontWeightSemibold] color:UIColor.whiteColor]];
+        if (subtitle) [body addArrangedSubview:[HTCard label:subtitle font:[UIFont systemFontOfSize:HTPrefs.bodySize weight:UIFontWeightSemibold] color:UIColor.whiteColor]];
         if (message) {
-            UILabel *label = [HTCard label:message font:[UIFont systemFontOfSize:14] color:UIColor.whiteColor];
-            label.numberOfLines = 3;
+            UILabel *label = [HTCard label:message font:[UIFont systemFontOfSize:HTPrefs.bodySize] color:UIColor.whiteColor];
+            label.numberOfLines = expanded ? 0 : HTPrefs.lines;
             [body addArrangedSubview:label];
+
+            // Bề ngang thật của nội dung, để biết tin có bị cắt không.
+            CGFloat inset = 28;
+            if (!smallIcon) inset = style == HTCardStyleColumn ? iconSize + 46 : style == HTCardStyleBubble ? iconSize + 36 : iconSize + 38;
+            if (_otp) inset += kOTPWidth + 10;
+            CGFloat needed = [message boundingRectWithSize:CGSizeMake(MAX(60, width - inset), CGFLOAT_MAX)
+                                                   options:NSStringDrawingUsesLineFragmentOrigin
+                                                attributes:@{NSFontAttributeName: label.font} context:nil].size.height;
+            if (needed > label.font.lineHeight * (HTPrefs.lines + 0.5)) {
+                moreSpace = [UIView new];
+                [moreSpace.heightAnchor constraintEqualToConstant:26].active = YES;
+                [body addArrangedSubview:moreSpace];
+            }
         }
         BOOL hasBody = body.arrangedSubviews.count > 0;
 
         if (style == HTCardStyleBand) {
             [self layoutBandWithIcon:icon top:top body:hasBody ? body : nil color:HTMix(group.color, 0.12 + 0.30 * brightness)];
         } else {
-            UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[top]];
+            UIView *head = top;
+            if (inlineIcon) {
+                UIStackView *row = [[UIStackView alloc] initWithArrangedSubviews:@[icon, top]];
+                row.spacing = 10;
+                row.alignment = UIStackViewAlignmentCenter;
+                head = row;
+            }
+            UIStackView *stack = [[UIStackView alloc] initWithArrangedSubviews:@[head]];
             stack.axis = UILayoutConstraintAxisVertical;
-            stack.spacing = style == HTCardStyleLine ? 6 : 3;
+            stack.spacing = style == HTCardStyleLine || inlineIcon ? 6 : 3;
             stack.userInteractionEnabled = NO;
             stack.translatesAutoresizingMaskIntoConstraints = NO;
             if (hasBody && style == HTCardStyleLine) {
@@ -132,7 +158,15 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
                 [stack addArrangedSubview:line];
             }
             if (hasBody) [stack addArrangedSubview:body];
-            [self layoutStyle:style icon:icon stack:stack frame:frame columnColor:HTMix(group.color, 0.25 + 0.30 * brightness)];
+            if (inlineIcon) {
+                [self addSubview:stack];
+                [NSLayoutConstraint activateConstraints:@[
+                    [stack.topAnchor constraintEqualToAnchor:self.topAnchor constant:10],
+                    [stack.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-11],
+                    [stack.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:14],
+                    [stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14],
+                ]];
+            } else [self layoutStyle:style icon:icon stack:stack frame:frame columnColor:HTMix(group.color, 0.25 + 0.30 * brightness)];
         }
         [NSLayoutConstraint activateConstraints:@[
             [icon.widthAnchor constraintEqualToConstant:iconSize],
@@ -144,8 +178,29 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         hug.active = YES;
 
         if (_otp && hasBody) [self addOTPButtonBeside:body];
+        if (moreSpace) [self addMoreButtonOver:moreSpace expanded:expanded color:HTMix(group.color, 1)];
     }
     return self;
+}
+
+// Nằm ngoài stack để nhận chạm riêng; phần còn lại của thẻ vẫn là mở app.
+- (void)addMoreButtonOver:(UIView *)space expanded:(BOOL)expanded color:(UIColor *)color {
+    HTIconButton *button = [HTIconButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:expanded ? @"Thu gọn" : @"Xem thêm" forState:UIControlStateNormal];
+    [button setTitleColor:color forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:MAX(12, HTPrefs.bodySize - 1) weight:UIFontWeightBold];
+    [button addTarget:self action:@selector(moreTapped) forControlEvents:UIControlEventTouchUpInside];
+    button.translatesAutoresizingMaskIntoConstraints = NO;
+    [self addSubview:button];
+    [NSLayoutConstraint activateConstraints:@[
+        [button.leadingAnchor constraintEqualToAnchor:space.leadingAnchor],
+        [button.centerYAnchor constraintEqualToAnchor:space.centerYAnchor],
+        [button.heightAnchor constraintEqualToConstant:26],
+    ]];
+}
+
+- (void)moreTapped {
+    if (self.onToggle) self.onToggle();
 }
 
 // Dải màu chứa icon, tiêu đề, giờ; nội dung nằm dưới.
@@ -162,7 +217,9 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         [band.topAnchor constraintEqualToAnchor:self.topAnchor],
         [band.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
         [band.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
-        [band.heightAnchor constraintEqualToConstant:40],
+        [band.heightAnchor constraintGreaterThanOrEqualToConstant:36],
+        [band.heightAnchor constraintGreaterThanOrEqualToAnchor:icon.heightAnchor constant:12],
+        [band.heightAnchor constraintGreaterThanOrEqualToAnchor:top.heightAnchor constant:12],
         [icon.leadingAnchor constraintEqualToAnchor:band.leadingAnchor constant:11],
         [icon.centerYAnchor constraintEqualToAnchor:band.centerYAnchor],
         [top.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:10],
@@ -185,23 +242,23 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
 }
 
 - (void)layoutStyle:(HTCardStyle)style icon:(UIView *)icon stack:(UIView *)stack frame:(UIView *)frame columnColor:(UIColor *)columnColor {
+    [self addSubview:icon];
     if (style == HTCardStyleColumn) {
         UIView *column = [UIView new];
         column.backgroundColor = columnColor;
         column.userInteractionEnabled = NO;
         column.translatesAutoresizingMaskIntoConstraints = NO;
-        [self addSubview:column];
+        [self insertSubview:column belowSubview:icon];
         [NSLayoutConstraint activateConstraints:@[
             [column.topAnchor constraintEqualToAnchor:self.topAnchor],
             [column.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
             [column.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
-            [column.widthAnchor constraintEqualToConstant:60],
+            [column.widthAnchor constraintEqualToAnchor:icon.widthAnchor constant:20],
         ]];
     }
-    [self addSubview:icon];
     [self addSubview:stack];
     [NSLayoutConstraint activateConstraints:@[
-        [self.heightAnchor constraintGreaterThanOrEqualToConstant:style == HTCardStyleBubble ? 52 : 62],
+        [self.heightAnchor constraintGreaterThanOrEqualToAnchor:icon.heightAnchor constant:style == HTCardStyleBubble ? 8 : 20],
         [stack.topAnchor constraintGreaterThanOrEqualToAnchor:self.topAnchor constant:10],
         [stack.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
         [stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14],
@@ -235,7 +292,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
 
 // Nút nằm ngoài stack (stack không nhận chạm) và chiếm chỗ bên phải phần nội dung.
 - (void)addOTPButtonBeside:(UIStackView *)body {
-    static const CGFloat width = 112, height = 34;
+    static const CGFloat width = kOTPWidth, height = 34;
     UIButton *button = [UIButton buttonWithType:UIButtonTypeCustom];
     button.backgroundColor = [UIColor colorWithRed:0.75 green:0.87 blue:0.59 alpha:1];
     button.layer.cornerRadius = height / 2;
@@ -305,7 +362,7 @@ static const CGFloat kDeleteWidth = 84;
         _card = card;
         _deleteButton = [UIButton buttonWithType:UIButtonTypeCustom];
         _deleteButton.backgroundColor = UIColor.systemRedColor;
-        _deleteButton.layer.cornerRadius = 18;
+        _deleteButton.layer.cornerRadius = HTPrefs.cardCorner;
         _deleteButton.layer.cornerCurve = kCACornerCurveContinuous;
         _deleteButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
         [_deleteButton setTitle:@"Xóa" forState:UIControlStateNormal];
@@ -405,6 +462,7 @@ static const CGFloat kDeleteWidth = 84;
 @property (nonatomic, strong) UIButton *clearButton;
 @property (nonatomic, strong) UIButton *cancelButton;
 @property (nonatomic, assign) BOOL confirmingClearAll;
+@property (nonatomic, strong) NSMutableSet<NSString *> *expandedKeys;   // các tin đang "Xem thêm"
 @property (nonatomic, strong) UIScrollView *scrollView;
 @property (nonatomic, strong) UIStackView *cardStack;
 @end
@@ -414,6 +472,7 @@ static const CGFloat kDeleteWidth = 84;
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
         _groups = @[];
+        _expandedKeys = [NSMutableSet set];
         _topInset = 222;
         _bottomInset = 125;
 
@@ -512,6 +571,7 @@ static const CGFloat kDeleteWidth = 84;
     self.flashToken++;
     if (!self.openSection && self.page == 0 && !self.confirmingClearAll) return;
     self.confirmingClearAll = NO;
+    [self.expandedKeys removeAllObjects];
     self.openSection = nil;
     self.page = 0;
     [self reload];
@@ -613,12 +673,17 @@ static const CGFloat kDeleteWidth = 84;
     if (!group) return;
     self.headerLabel.text = group.name;
     NSUInteger shown = 0;
+    CGFloat panelWidth = self.bounds.size.width > 100 ? self.bounds.size.width : UIScreen.mainScreen.bounds.size.width;
+    CGFloat cardWidth = panelWidth - 2 * kSideMargin;
     for (id request in group.requests) {
         if (++shown > 30) break;
-        HTCard *card = [[HTCard alloc] initWithRequest:request group:group];
+        NSString *key = [[HTStore shared] keyOf:request] ?: @"";
+        HTCard *card = [[HTCard alloc] initWithRequest:request group:group width:cardWidth
+                                              expanded:[self.expandedKeys containsObject:key]];
+        __weak typeof(self) weakSelf = self;
+        card.onToggle = ^{ [weakSelf toggleExpanded:key]; };
         [card addTarget:self action:@selector(cardTapped:) forControlEvents:UIControlEventTouchUpInside];
         HTRow *row = [[HTRow alloc] initWithCard:card];
-        __weak typeof(self) weakSelf = self;
         row.willOpen = ^(HTRow *opening) {
             weakSelf.flashToken++;      // đang thao tác thì đừng tự thu lại
             [weakSelf closeRowsExcept:opening];
@@ -735,6 +800,17 @@ static const CGFloat kDeleteWidth = 84;
         weakSelf.headerLabel.text = [@"Chưa xóa được: " stringByAppendingString:store.lastError ?: @"iOS không phản hồi"];
         [weakSelf setNeedsLayout];
     });
+}
+
+- (void)toggleExpanded:(NSString *)key {
+    self.flashToken++;      // đang đọc thì đừng tự thu lại
+    if ([self.expandedKeys containsObject:key]) [self.expandedKeys removeObject:key]; else [self.expandedKeys addObject:key];
+    [self rebuildCards];
+    [self setNeedsLayout];
+    [self layoutIfNeeded];
+    // Thu gọn làm danh sách ngắn lại: kéo về để không lộ khoảng trống.
+    CGFloat limit = MAX(0, self.scrollView.contentSize.height - self.scrollView.bounds.size.height);
+    if (self.scrollView.contentOffset.y > limit) self.scrollView.contentOffset = CGPointMake(0, limit);
 }
 
 - (void)closeRowsExcept:(HTRow *)except {
