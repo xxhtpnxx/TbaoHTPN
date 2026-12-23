@@ -40,6 +40,10 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) CGFloat cardIconScale;   // 0.6 - 1.5
 @property (class, nonatomic, readonly) CGFloat iconCorner;      // tỉ lệ bo so với cạnh icon
 @property (class, nonatomic, readonly) CGFloat cardCorner;
+@property (class, nonatomic, readonly) NSInteger cardFill;      // 0: đặc, 1: kính tối, 2: kính sáng
+@property (class, nonatomic, readonly) CGFloat cardOpacity;     // 0.1 - 0.9
+@property (class, nonatomic, readonly) BOOL cardBorder;
+@property (class, nonatomic, readonly) NSString *cardColor;     // xem HTColor.h
 @property (class, nonatomic, readonly) NSInteger style;         // HTCardStyle
 @property (class, nonatomic, readonly) CGFloat topOffset;       // vị trí hàng icon, tính từ đỉnh màn hình
 + (void)reload;

@@ -5,7 +5,7 @@ THEOS_PACKAGE_SCHEME = rootless
 include $(THEOS)/makefiles/common.mk
 
 BUNDLE_NAME = TbaoHTPNPrefs
-TbaoHTPNPrefs_FILES = HTRootListController.m HTFontController.m HTFontShared.m
+TbaoHTPNPrefs_FILES = HTRootListController.m HTFontController.m HTColorController.m HTFontShared.m HTColorShared.m
 TbaoHTPNPrefs_CFLAGS = -fobjc-arc
 TbaoHTPNPrefs_FRAMEWORKS = UIKit Foundation CoreGraphics CoreText UniformTypeIdentifiers
 TbaoHTPNPrefs_LDFLAGS = -F$(CURDIR)/Frameworks -framework Preferences

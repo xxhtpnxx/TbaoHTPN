@@ -402,6 +402,56 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>Nền thẻ</string>
+			<key>key</key>
+			<string>cardFill</string>
+			<key>default</key>
+			<integer>1</integer>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>Đặc</string>
+				<string>Kính tối</string>
+				<string>Kính sáng</string>
+			</array>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>label</key>
+			<string>Màu nền thông báo</string>
+			<key>detail</key>
+			<string>HTColorController</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Viền màu app</string>
+			<key>key</key>
+			<string>cardBorder</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSSwitchCell</string>
 			<key>key</key>
 			<string>fullWidth</string>
@@ -422,6 +472,30 @@
 			<key>key</key>
 			<string>groupSender</string>
 			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Độ đậm nền kính (%)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>cardOpacity</string>
+			<key>default</key>
+			<real>45.0</real>
+			<key>min</key>
+			<real>10.0</real>
+			<key>max</key>
+			<real>90.0</real>
+			<key>showValue</key>
 			<true/>
 			<key>defaults</key>
 			<string>com.htpn.tbaohtpn</string>

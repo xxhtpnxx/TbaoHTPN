@@ -1,4 +1,5 @@
 #import "HTStore.h"
+#import "HTColor.h"
 #import <objc/runtime.h>
 #import <objc/message.h>
 #import <dlfcn.h>
@@ -34,7 +35,10 @@ static UIColor *sTitleColor, *sLunarColor;
 static NSInteger sFeedMode = 2, sFeedLimit = 20, sClockFont, sLunarMode = 1;
 static BOOL sKeypad = YES, sAlwaysPins = YES;
 static CGFloat sKeypadBottom = 68, sClockScale = 1, sClockOffset, sLunarSize = 17;
-static NSString *sClockFontName;
+static NSString *sClockFontName, *sCardColor;
+static NSInteger sCardFill = 1;
+static CGFloat sCardOpacity = 0.45;
+static BOOL sCardBorder = YES;
 static NSArray<NSString *> *sPins;
 static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner = 0.12, sCardCorner = 10;
 
@@ -67,6 +71,10 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     sTitleColor = [self readTitleColor];
     sFeedMode = lround([self value:@"feedMode" fallback:2 min:0 max:2]);
     sFeedLimit = lround([self value:@"feedLimit" fallback:20 min:5 max:50]);
+    sCardFill = lround([self value:@"cardFill" fallback:1 min:0 max:2]);
+    sCardOpacity = [self value:@"cardOpacity" fallback:45 min:10 max:90] / 100;
+    sCardBorder = [([self number:@"cardBorder"] ?: @YES) boolValue];
+    sCardColor = [self string:@"cardColor"];
     sAlwaysPins = [([self number:@"alwaysPins"] ?: @YES) boolValue];
     sKeypad = [([self number:@"keypad"] ?: @YES) boolValue];
     sKeypadBottom = [self value:@"keypadBottom" fallback:68 min:40 max:220];
@@ -77,7 +85,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     sLunarMode = lround([self value:@"lunarMode" fallback:1 min:0 max:3]);
     sLunarSize = [self value:@"lunarSize" fallback:17 min:11 max:28];
     NSInteger lunarColor = lround([self value:@"lunarColor" fallback:2 min:1 max:9]);
-    sLunarColor = [self colorFromHex:[self presetColors][lunarColor]];
+    sLunarColor = HTColorFromHex([self presetColors][lunarColor]);
     sLines = lround([self value:@"lines" fallback:3 min:2 max:10]);
     sTitleSize = round([self value:@"titleSize" fallback:16 min:12 max:22]);
     sBodySize = round([self value:@"bodySize" fallback:14 min:11 max:18]);
@@ -120,29 +128,13 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     return @[@"", @"FFFFFF", @"FFD60A", @"FF9F0A", @"FF6961", @"FF7EB6", @"C39BFF", @"64B5FF", @"5EEAD4", @"6EE787"];
 }
 
-// Mã màu dạng RRGGBB hoặc RGB, có hay không có dấu #.
-+ (UIColor *)colorFromHex:(NSString *)text {
-    NSString *hex = [[text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]
-        stringByReplacingOccurrencesOfString:@"#" withString:@""];
-    if (hex.length == 3) {
-        unichar c[3];
-        [hex getCharacters:c range:NSMakeRange(0, 3)];
-        hex = [NSString stringWithFormat:@"%C%C%C%C%C%C", c[0], c[0], c[1], c[1], c[2], c[2]];
-    }
-    NSCharacterSet *other = [NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"].invertedSet;
-    if (hex.length != 6 || [hex rangeOfCharacterFromSet:other].location != NSNotFound) return nil;
-    unsigned int value = 0;
-    [[NSScanner scannerWithString:hex] scanHexInt:&value];
-    return [UIColor colorWithRed:((value >> 16) & 255) / 255.0 green:((value >> 8) & 255) / 255.0 blue:(value & 255) / 255.0 alpha:1];
-}
-
 + (UIColor *)readTitleColor {
     NSArray<NSString *> *presets = [self presetColors];
     NSInteger index = [self number:@"titleColor"].integerValue;
-    if (index > 0 && index < (NSInteger)presets.count) return [self colorFromHex:presets[index]];
+    if (index > 0 && index < (NSInteger)presets.count) return HTColorFromHex(presets[index]);
     if (index != (NSInteger)presets.count) return nil;      // mục cuối là mã tự nhập
     id text = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("titleHex"), CFSTR("com.htpn.tbaohtpn")));
-    return [text isKindOfClass:NSString.class] ? [self colorFromHex:text] : nil;    // mã sai thì về màu app
+    return [text isKindOfClass:NSString.class] ? HTColorFromHex(text) : nil;    // mã sai thì về màu app
 }
 
 + (NSInteger)lines { return sLines; }
@@ -176,6 +168,10 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (CGFloat)cardIconScale { return sCardIconScale; }
 + (CGFloat)iconCorner { return sIconCorner; }
 + (CGFloat)cardCorner { return sCardCorner; }
++ (NSInteger)cardFill { return sCardFill; }
++ (CGFloat)cardOpacity { return sCardOpacity; }
++ (BOOL)cardBorder { return sCardBorder; }
++ (NSString *)cardColor { return sCardColor; }
 + (BOOL)autoExpand { return sAutoExpand; }
 + (BOOL)shadow { return sShadow; }
 + (CGFloat)iconScale { return sIconScale; }

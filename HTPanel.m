@@ -1,5 +1,6 @@
 #import "HTPanel.h"
 #import "HTStore.h"
+#import "HTSkin.h"
 
 static const CGFloat kFullIcon = 60;            // cỡ icon gốc trên màn hình chính
 static const CGFloat kSideMargin = 16;
@@ -69,11 +70,10 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         NSTimeInterval age = [date isKindOfClass:NSDate.class] ? -[(NSDate *)date timeIntervalSinceNow] : 0;
         CGFloat brightness = HTBrightness(age);
 
-        self.backgroundColor = HTPrefs.style == HTCardStyleTint ? HTMix(group.color, 0.10 + 0.35 * brightness) : HTCardBase();
+        HTSkin *skin = [HTSkin skinFor:group.color brightness:brightness];
         self.layer.cornerRadius = MIN(HTPrefs.cardCorner, 20);
         self.layer.cornerCurve = kCACornerCurveContinuous;
-        self.layer.borderWidth = 1.5;
-        self.layer.borderColor = HTMix(group.color, brightness).CGColor;
+        [skin applyTo:self];
 
         UIImageView *icon = [[UIImageView alloc] initWithImage:group.squareIcon];
         icon.contentMode = UIViewContentModeScaleAspectFit;
@@ -82,22 +82,22 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         icon.layer.cornerCurve = kCACornerCurveContinuous;
         icon.clipsToBounds = YES;
 
-        UIColor *titleColor = HTPrefs.titleColor ?: (HTPrefs.style == HTCardStyleTint ? UIColor.whiteColor : HTMix(group.color, MAX(brightness, 0.85)));
+        UIColor *titleColor = HTPrefs.titleColor ?: HTPrefs.style == HTCardStyleTint ? skin.ink : skin.accent;
         CGFloat size = HTPrefs.bodySize;
         NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:title attributes:@{
             NSFontAttributeName: [UIFont systemFontOfSize:size weight:UIFontWeightHeavy], NSForegroundColorAttributeName: titleColor}];
         [text appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  " stringByAppendingString:message] attributes:@{
-            NSFontAttributeName: [UIFont systemFontOfSize:size], NSForegroundColorAttributeName: UIColor.whiteColor}]];
+            NSFontAttributeName: [UIFont systemFontOfSize:size], NSForegroundColorAttributeName: skin.ink}]];
         UILabel *label = [UILabel new];
         label.attributedText = text;
         label.lineBreakMode = NSLineBreakByTruncatingTail;
         [label setContentHuggingPriority:1 forAxis:UILayoutConstraintAxisHorizontal];
-        UILabel *time = [HTCard label:[HTCard timeText:date] font:[UIFont systemFontOfSize:12] color:[UIColor colorWithWhite:0.8 alpha:1]];
+        UILabel *time = [HTCard label:[HTCard timeText:date] font:[UIFont systemFontOfSize:12] color:[skin.ink colorWithAlphaComponent:0.8]];
         [time setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [time setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
 
         UIStackView *line = [[UIStackView alloc] initWithArrangedSubviews:@[icon, label, time]];
-        if (requests.count > 1) [line insertArrangedSubview:[HTCard countBadge:requests.count] atIndex:2];
+        if (requests.count > 1) [line insertArrangedSubview:[HTCard countBadge:requests.count ink:skin.ink] atIndex:2];
         line.spacing = 8;
         line.alignment = UIStackViewAlignmentCenter;
         line.userInteractionEnabled = NO;
@@ -145,12 +145,10 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
             frame.translatesAutoresizingMaskIntoConstraints = NO;
             [self addSubview:frame];
         }
-        frame.backgroundColor = style == HTCardStyleTint ? HTMix(group.color, 0.10 + 0.35 * brightness) : HTCardBase();
+        HTSkin *skin = [HTSkin skinFor:group.color brightness:brightness];
         frame.layer.cornerRadius = HTPrefs.cardCorner;
         frame.layer.cornerCurve = kCACornerCurveContinuous;
-        frame.layer.borderWidth = 1.5;
-        frame.layer.borderColor = HTMix(group.color, brightness).CGColor;
-        frame.clipsToBounds = YES;
+        [skin applyTo:frame];
         if (style == HTCardStyleBubble) {
             frame.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMaxXMaxYCorner;
         }
@@ -159,19 +157,20 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         BOOL inlineIcon = HTPrefs.fullWidth && (style == HTCardStyleLine || style == HTCardStyleTint);
         BOOL smallIcon = inlineIcon || style == HTCardStyleBand;
         CGFloat iconSize = round((smallIcon ? 26 : 40) * HTPrefs.cardIconScale);
-        UIImageView *icon = [[UIImageView alloc] initWithImage:style == HTCardStyleBubble ? group.icon : group.squareIcon];
+        UIImageView *icon = [[UIImageView alloc] initWithImage:group.squareIcon];
         icon.contentMode = UIViewContentModeScaleAspectFit;
         icon.tintColor = UIColor.whiteColor;
-        icon.layer.cornerRadius = style == HTCardStyleBubble ? iconSize / 2 : iconSize * HTPrefs.iconCorner;
-        icon.layer.cornerCurve = style == HTCardStyleBubble ? kCACornerCurveCircular : kCACornerCurveContinuous;
+        icon.layer.cornerRadius = iconSize * HTPrefs.iconCorner;
+        icon.layer.cornerCurve = kCACornerCurveContinuous;
         icon.clipsToBounds = YES;
         icon.translatesAutoresizingMaskIntoConstraints = NO;
 
-        BOOL whiteTitle = style == HTCardStyleBand || style == HTCardStyleTint;
-        UIColor *titleColor = HTPrefs.titleColor ?: whiteTitle ? UIColor.whiteColor : HTMix(group.color, MAX(brightness, 0.85));
+        // Dải tiêu đề luôn là màu tối nên chữ trên đó luôn trắng, dù nền thẻ sáng.
+        UIColor *headInk = style == HTCardStyleBand ? UIColor.whiteColor : skin.ink;
+        UIColor *titleColor = HTPrefs.titleColor ?: (style == HTCardStyleBand || style == HTCardStyleTint) ? headInk : skin.accent;
         UILabel *titleLabel = [HTCard label:title ?: group.name font:[UIFont systemFontOfSize:HTPrefs.titleSize weight:UIFontWeightHeavy] color:titleColor];
         UILabel *timeLabel = [HTCard label:[HTCard timeText:date] font:[UIFont systemFontOfSize:12]
-                                     color:[UIColor colorWithWhite:whiteTitle ? 0.92 : 0.75 alpha:1]];
+                                     color:[headInk colorWithAlphaComponent:0.8]];
         [timeLabel setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [timeLabel setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         UIView *filler = [UIView new];
@@ -179,15 +178,15 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:@[titleLabel, filler, timeLabel]];
         top.spacing = 8;
         top.alignment = UIStackViewAlignmentCenter;
-        if (total > 1) [top insertArrangedSubview:[HTCard countBadge:total] atIndex:1];
+        if (total > 1) [top insertArrangedSubview:[HTCard countBadge:total ink:headInk] atIndex:1];
 
         BOOL cut = NO;      // tin dài hơn số dòng cho phép
         UIStackView *body = [UIStackView new];
         body.axis = UILayoutConstraintAxisVertical;
         body.spacing = 2;
-        if (subtitle) [body addArrangedSubview:[HTCard label:subtitle font:[UIFont systemFontOfSize:HTPrefs.bodySize weight:UIFontWeightSemibold] color:UIColor.whiteColor]];
+        if (subtitle) [body addArrangedSubview:[HTCard label:subtitle font:[UIFont systemFontOfSize:HTPrefs.bodySize weight:UIFontWeightSemibold] color:skin.ink]];
         if (message) {
-            UILabel *label = [HTCard label:message font:[UIFont systemFontOfSize:HTPrefs.bodySize] color:UIColor.whiteColor];
+            UILabel *label = [HTCard label:message font:[UIFont systemFontOfSize:HTPrefs.bodySize] color:skin.ink];
             label.numberOfLines = expanded ? 0 : HTPrefs.lines;
             [body addArrangedSubview:label];
 
@@ -229,7 +228,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
             stack.translatesAutoresizingMaskIntoConstraints = NO;
             if (hasBody && style == HTCardStyleLine) {
                 UIView *line = [UIView new];
-                line.backgroundColor = [UIColor colorWithWhite:1 alpha:0.18];
+                line.backgroundColor = [skin.ink colorWithAlphaComponent:0.2];
                 [line.heightAnchor constraintEqualToConstant:1].active = YES;
                 [stack addArrangedSubview:line];
             }
@@ -257,11 +256,11 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         UIView *previous = nil;
         if (cut) {
             previous = [self addTextButton:expanded ? @"Thu gọn" : @"Xem thêm" action:@selector(moreTapped)
-                                     space:moreSpace after:nil color:HTMix(group.color, 1)];
+                                     space:moreSpace after:nil color:skin.accent];
         }
         if (threadButton) {
             NSString *text = open ? @"Gộp lại" : [NSString stringWithFormat:@"Xem %lu tin cũ hơn", (unsigned long)total - 1];
-            [self addTextButton:text action:@selector(threadTapped) space:moreSpace after:previous color:HTMix(group.color, 1)];
+            [self addTextButton:text action:@selector(threadTapped) space:moreSpace after:previous color:skin.accent];
         }
     }
     return self;
@@ -288,11 +287,11 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
     if (self.onToggleThread) self.onToggleThread();
 }
 
-+ (UIView *)countBadge:(NSUInteger)count {
++ (UIView *)countBadge:(NSUInteger)count ink:(UIColor *)ink {
     UILabel *badge = [HTCard label:[NSString stringWithFormat:@"%lu tin", (unsigned long)count]
-                              font:[UIFont systemFontOfSize:12 weight:UIFontWeightSemibold] color:UIColor.whiteColor];
+                              font:[UIFont systemFontOfSize:12 weight:UIFontWeightSemibold] color:ink];
     badge.textAlignment = NSTextAlignmentCenter;
-    badge.backgroundColor = [UIColor colorWithWhite:1 alpha:0.2];
+    badge.backgroundColor = [ink colorWithAlphaComponent:0.2];
     badge.layer.cornerRadius = 9;
     badge.clipsToBounds = YES;
     [NSLayoutConstraint activateConstraints:@[
@@ -654,6 +653,7 @@ static const CGFloat kDeleteWidth = 84;
         _fade.colors = @[(id)UIColor.blackColor.CGColor, (id)UIColor.blackColor.CGColor, (id)UIColor.clearColor.CGColor];
         _scrollView = [HTScrollView new];
         _scrollView.showsVerticalScrollIndicator = NO;
+        _scrollView.delegate = self;
         _scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
         _cardStack = [UIStackView new];
         _cardStack.axis = UILayoutConstraintAxisVertical;
@@ -1132,6 +1132,7 @@ static const CGFloat kDeleteWidth = 84;
     self.cardStack.frame = CGRectMake(0, 0, cardsWidth, contentHeight);
     self.listClip.frame = CGRectMake(kSideMargin, cardsTop, cardsWidth, cardsHeight);
     self.scrollView.frame = self.listClip.bounds;
+    [self.cardStack layoutIfNeeded];     // cần vị trí từng thẻ để làm mờ đáy
     // Chừa thêm đáy để thẻ cuối cuộn lên khỏi phần mờ.
     self.scrollView.contentSize = CGSizeMake(cardsWidth, contentHeight + (scrolls ? kFadeHeight : 0));
     self.scrollView.scrollEnabled = scrolls;
@@ -1140,8 +1141,25 @@ static const CGFloat kDeleteWidth = 84;
     [CATransaction setDisableActions:YES];
     self.fade.frame = self.listClip.bounds;
     self.fade.locations = @[@0, @(1 - kFadeHeight / MAX(cardsHeight, kFadeHeight + 1)), @1];
-    self.listClip.layer.mask = scrolls ? self.fade : nil;
+    // Mask làm hỏng hiệu ứng kính mờ, nên với nền kính thì làm mờ từng thẻ ở đáy.
+    self.listClip.layer.mask = scrolls && ![HTSkin glass] ? self.fade : nil;
     [CATransaction commit];
+    self.listClip.clipsToBounds = YES;
+    [self fadeRowsAtBottom];
+}
+
+- (void)fadeRowsAtBottom {
+    BOOL active = [HTSkin glass] && self.scrollView.scrollEnabled;
+    CGFloat visibleBottom = self.scrollView.contentOffset.y + self.scrollView.bounds.size.height;
+    for (UIView *row in self.cardStack.arrangedSubviews) {
+        CGFloat shown = visibleBottom - CGRectGetMinY(row.frame);
+        CGFloat alpha = active ? MIN(1, MAX(0, shown / MAX(1, MIN(row.frame.size.height, 70)))) : 1;
+        if (fabs(row.alpha - alpha) > 0.01 || (alpha == 1 && row.alpha != 1)) row.alpha = alpha;
+    }
+}
+
+- (void)scrollViewDidScroll:(UIScrollView *)scrollView {
+    if (scrollView == self.scrollView) [self fadeRowsAtBottom];
 }
 
 #pragma mark Chạm
