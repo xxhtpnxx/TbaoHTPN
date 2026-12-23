@@ -151,6 +151,20 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Gộp tin cùng người gửi</string>
+			<key>key</key>
+			<string>groupSender</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>Số dòng trước khi có "Xem thêm"</string>
@@ -297,6 +311,42 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>Hàng icon</string>
+			<key>footerText</key>
+			<string>Nhấn giữ icon trên màn hình khóa để ghim lên đầu, đổi thứ tự hoặc xóa.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>Kiểu hàng</string>
+			<key>key</key>
+			<string>rowMode</string>
+			<key>default</key>
+			<integer>1</integer>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>6 icon một hàng</string>
+				<string>7 icon một hàng</string>
+				<string>Một hàng vuốt ngang</string>
+			</array>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>Cỡ hàng icon dưới giờ (%)</string>
 		</dict>
 		<dict>
@@ -340,6 +390,30 @@
 			<real>500.0</real>
 			<key>showValue</key>
 			<true/>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Danh sách dừng cách đáy màn hình</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>listBottom</string>
+			<key>default</key>
+			<real>142.0</real>
+			<key>min</key>
+			<real>90.0</real>
+			<key>max</key>
+			<real>320.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
 		</dict>
 		<dict>
 			<key>cell</key>

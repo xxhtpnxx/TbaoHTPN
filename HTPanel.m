@@ -1,11 +1,10 @@
 #import "HTPanel.h"
 #import "HTStore.h"
 
-static const NSInteger kPerRow = 6;
-static const NSInteger kMaxCells = 12;          // 2 hàng
 static const CGFloat kFullIcon = 60;            // cỡ icon gốc trên màn hình chính
 static const CGFloat kSideMargin = 16;
 static const CGFloat kRowGap = 16;
+static const CGFloat kFadeHeight = 34;          // phần mờ dần ở đáy danh sách
 static const NSTimeInterval kFlashDuration = 4;
 
 #pragma mark - Icon
@@ -45,17 +44,20 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
 }
 
 @interface HTCard : UIControl
-@property (nonatomic, strong) id request;
+@property (nonatomic, copy) NSArray *requests;          // tin mới nhất trước; nhiều hơn 1 khi đang gộp
 @property (nonatomic, copy) NSString *otp;
 @property (nonatomic, strong) UIButton *otpButton;
-@property (nonatomic, copy) void (^onToggle)(void);     // bấm "Xem thêm" / "Thu gọn"
+@property (nonatomic, copy) void (^onToggle)(void);         // "Xem thêm" / "Thu gọn"
+@property (nonatomic, copy) void (^onToggleThread)(void);   // "Xem N tin cũ hơn" / "Gộp lại"
 @end
 
 @implementation HTCard
 
-- (instancetype)initWithRequest:(id)request group:(HTGroup *)group width:(CGFloat)width expanded:(BOOL)expanded {
+- (instancetype)initWithRequests:(NSArray *)requests total:(NSUInteger)total canOpen:(BOOL)canOpen open:(BOOL)open
+                           group:(HTGroup *)group width:(CGFloat)width expanded:(BOOL)expanded {
     if ((self = [super initWithFrame:CGRectZero])) {
-        _request = request;
+        _requests = [requests copy];
+        id request = requests.firstObject;
         BOOL hidden = [HTStore contentHiddenFor:request];
         id content = HTGet(request, @"content");
         NSString *title = hidden ? nil : HTString(HTGet(content, @"title"));
@@ -107,11 +109,14 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
                                      color:[UIColor colorWithWhite:whiteTitle ? 0.92 : 0.75 alpha:1]];
         [timeLabel setContentHuggingPriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
         [timeLabel setContentCompressionResistancePriority:UILayoutPriorityRequired forAxis:UILayoutConstraintAxisHorizontal];
-        UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:@[titleLabel, timeLabel]];
+        UIView *filler = [UIView new];
+        [filler setContentHuggingPriority:1 forAxis:UILayoutConstraintAxisHorizontal];
+        UIStackView *top = [[UIStackView alloc] initWithArrangedSubviews:@[titleLabel, filler, timeLabel]];
         top.spacing = 8;
-        top.alignment = UIStackViewAlignmentFirstBaseline;
+        top.alignment = UIStackViewAlignmentCenter;
+        if (total > 1) [top insertArrangedSubview:[HTCard countBadge:total] atIndex:1];
 
-        UIView *moreSpace = nil;     // chỗ dành cho nút "Xem thêm"
+        BOOL cut = NO;      // tin dài hơn số dòng cho phép
         UIStackView *body = [UIStackView new];
         body.axis = UILayoutConstraintAxisVertical;
         body.spacing = 2;
@@ -129,10 +134,16 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
                                                    options:NSStringDrawingUsesLineFragmentOrigin
                                                 attributes:@{NSFontAttributeName: label.font} context:nil].size.height;
             if (needed > label.font.lineHeight * (HTPrefs.lines + 0.5)) {
-                moreSpace = [UIView new];
-                [moreSpace.heightAnchor constraintEqualToConstant:26].active = YES;
-                [body addArrangedSubview:moreSpace];
+                cut = YES;
             }
+        }
+        // Chỗ dành cho các nút chữ ở cuối thẻ.
+        BOOL threadButton = canOpen && total > 1;
+        UIView *moreSpace = nil;
+        if (cut || threadButton) {
+            moreSpace = [UIView new];
+            [moreSpace.heightAnchor constraintEqualToConstant:20].active = YES;
+            [body addArrangedSubview:moreSpace];
         }
         BOOL hasBody = body.arrangedSubviews.count > 0;
 
@@ -162,7 +173,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
                 [self addSubview:stack];
                 [NSLayoutConstraint activateConstraints:@[
                     [stack.topAnchor constraintEqualToAnchor:self.topAnchor constant:10],
-                    [stack.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-11],
+                    [stack.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:moreSpace ? -8 : -11],
                     [stack.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:14],
                     [stack.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14],
                 ]];
@@ -178,25 +189,52 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         hug.active = YES;
 
         if (_otp && hasBody) [self addOTPButtonBeside:body];
-        if (moreSpace) [self addMoreButtonOver:moreSpace expanded:expanded color:HTMix(group.color, 1)];
+        UIView *previous = nil;
+        if (cut) {
+            previous = [self addTextButton:expanded ? @"Thu gọn" : @"Xem thêm" action:@selector(moreTapped)
+                                     space:moreSpace after:nil color:HTMix(group.color, 1)];
+        }
+        if (threadButton) {
+            NSString *text = open ? @"Gộp lại" : [NSString stringWithFormat:@"Xem %lu tin cũ hơn", (unsigned long)total - 1];
+            [self addTextButton:text action:@selector(threadTapped) space:moreSpace after:previous color:HTMix(group.color, 1)];
+        }
     }
     return self;
 }
 
 // Nằm ngoài stack để nhận chạm riêng; phần còn lại của thẻ vẫn là mở app.
-- (void)addMoreButtonOver:(UIView *)space expanded:(BOOL)expanded color:(UIColor *)color {
+- (UIView *)addTextButton:(NSString *)title action:(SEL)action space:(UIView *)space after:(UIView *)previous color:(UIColor *)color {
     HTIconButton *button = [HTIconButton buttonWithType:UIButtonTypeSystem];
-    [button setTitle:expanded ? @"Thu gọn" : @"Xem thêm" forState:UIControlStateNormal];
+    [button setTitle:title forState:UIControlStateNormal];
     [button setTitleColor:color forState:UIControlStateNormal];
     button.titleLabel.font = [UIFont systemFontOfSize:MAX(12, HTPrefs.bodySize - 1) weight:UIFontWeightBold];
-    [button addTarget:self action:@selector(moreTapped) forControlEvents:UIControlEventTouchUpInside];
+    [button addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
     button.translatesAutoresizingMaskIntoConstraints = NO;
     [self addSubview:button];
     [NSLayoutConstraint activateConstraints:@[
-        [button.leadingAnchor constraintEqualToAnchor:space.leadingAnchor],
+        [button.leadingAnchor constraintEqualToAnchor:previous ? previous.trailingAnchor : space.leadingAnchor constant:previous ? 20 : 0],
         [button.centerYAnchor constraintEqualToAnchor:space.centerYAnchor],
         [button.heightAnchor constraintEqualToConstant:26],
     ]];
+    return button;
+}
+
+- (void)threadTapped {
+    if (self.onToggleThread) self.onToggleThread();
+}
+
++ (UIView *)countBadge:(NSUInteger)count {
+    UILabel *badge = [HTCard label:[NSString stringWithFormat:@"%lu tin", (unsigned long)count]
+                              font:[UIFont systemFontOfSize:12 weight:UIFontWeightSemibold] color:UIColor.whiteColor];
+    badge.textAlignment = NSTextAlignmentCenter;
+    badge.backgroundColor = [UIColor colorWithWhite:1 alpha:0.2];
+    badge.layer.cornerRadius = 9;
+    badge.clipsToBounds = YES;
+    [NSLayoutConstraint activateConstraints:@[
+        [badge.widthAnchor constraintEqualToConstant:ceil(badge.intrinsicContentSize.width) + 14],
+        [badge.heightAnchor constraintEqualToConstant:18],
+    ]];
+    return badge;
 }
 
 - (void)moreTapped {
@@ -357,7 +395,7 @@ static const CGFloat kDeleteWidth = 84;
 
 @implementation HTRow
 
-- (instancetype)initWithCard:(HTCard *)card {
+- (instancetype)initWithCard:(HTCard *)card indent:(CGFloat)indent {
     if ((self = [super initWithFrame:CGRectZero])) {
         _card = card;
         _deleteButton = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -365,7 +403,7 @@ static const CGFloat kDeleteWidth = 84;
         _deleteButton.layer.cornerRadius = HTPrefs.cardCorner;
         _deleteButton.layer.cornerCurve = kCACornerCurveContinuous;
         _deleteButton.titleLabel.font = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
-        [_deleteButton setTitle:@"Xóa" forState:UIControlStateNormal];
+        [_deleteButton setTitle:card.requests.count > 1 ? [NSString stringWithFormat:@"Xóa %lu", (unsigned long)card.requests.count] : @"Xóa" forState:UIControlStateNormal];
         _deleteButton.accessibilityLabel = @"Xóa thông báo này";
         _deleteButton.alpha = 0;
         [_deleteButton addTarget:self action:@selector(deleteTapped) forControlEvents:UIControlEventTouchUpInside];
@@ -376,7 +414,7 @@ static const CGFloat kDeleteWidth = 84;
         [NSLayoutConstraint activateConstraints:@[
             [card.topAnchor constraintEqualToAnchor:self.topAnchor],
             [card.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
-            [card.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
+            [card.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:indent],
             [card.trailingAnchor constraintEqualToAnchor:self.trailingAnchor],
             [_deleteButton.topAnchor constraintEqualToAnchor:self.topAnchor],
             [_deleteButton.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
@@ -451,19 +489,37 @@ static const CGFloat kDeleteWidth = 84;
 
 #pragma mark - Panel
 
+// Danh sách cuộn được kể cả khi ngón tay đặt lên nút hoặc thẻ, và được ưu tiên hơn cử chỉ của màn hình khóa.
+@interface HTScrollView : UIScrollView
+@property (nonatomic, assign) BOOL claimsPan;
+@end
+
+@implementation HTScrollView
+- (BOOL)touchesShouldCancelInContentView:(UIView *)view { return YES; }
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)other {
+    return self.claimsPan && self.scrollEnabled && gesture == self.panGestureRecognizer
+        && [other isKindOfClass:UIPanGestureRecognizer.class] && ![other.view isDescendantOfView:self];
+}
+@end
+
 @interface HTPanel ()
 @property (nonatomic, copy) NSArray<HTGroup *> *groups;
 @property (nonatomic, copy) NSString *openSection;
+@property (nonatomic, copy) NSString *menuSection;      // app đang mở menu nhấn giữ
+@property (nonatomic, assign) BOOL confirmingClearAll;
 @property (nonatomic, assign) NSInteger page;
 @property (nonatomic, assign) NSUInteger flashToken;
-@property (nonatomic, strong) UIView *iconsView;
+@property (nonatomic, strong) HTScrollView *iconsView;
 @property (nonatomic, strong) UIView *headerView;
 @property (nonatomic, strong) UILabel *headerLabel;
-@property (nonatomic, strong) UIButton *clearButton;
+@property (nonatomic, strong) UIButton *mainButton;     // Thu gọn / Xong / Xóa hết
 @property (nonatomic, strong) UIButton *cancelButton;
-@property (nonatomic, assign) BOOL confirmingClearAll;
-@property (nonatomic, strong) NSMutableSet<NSString *> *expandedKeys;   // các tin đang "Xem thêm"
-@property (nonatomic, strong) UIScrollView *scrollView;
+@property (nonatomic, strong) UIStackView *actionBar;
+@property (nonatomic, strong) NSMutableSet<NSString *> *expandedKeys;       // các tin đang "Xem thêm"
+@property (nonatomic, strong) NSMutableSet<NSString *> *expandedSenders;    // các người gửi đang mở tin cũ
+@property (nonatomic, strong) UIView *listClip;         // giữ phần mờ dần ở đáy, đứng yên khi cuộn
+@property (nonatomic, strong) CAGradientLayer *fade;
+@property (nonatomic, strong) HTScrollView *scrollView;
 @property (nonatomic, strong) UIStackView *cardStack;
 @end
 
@@ -473,49 +529,63 @@ static const CGFloat kDeleteWidth = 84;
     if ((self = [super initWithFrame:frame])) {
         _groups = @[];
         _expandedKeys = [NSMutableSet set];
+        _expandedSenders = [NSMutableSet set];
         _topInset = 222;
-        _bottomInset = 125;
+        _bottomInset = 142;
 
-        _iconsView = [UIView new];
+        _iconsView = [HTScrollView new];
+        _iconsView.clipsToBounds = NO;      // số đếm nhô ra ngoài icon
+        _iconsView.showsHorizontalScrollIndicator = NO;
+        _iconsView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
+        _iconsView.claimsPan = YES;
         [self addSubview:_iconsView];
 
         _headerView = [UIView new];
+        _headerView.hidden = YES;
         _headerLabel = [UILabel new];
         _headerLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightSemibold];
         _headerLabel.textColor = UIColor.whiteColor;
-        [HTPanel addShadow:_headerLabel];
-        _clearButton = [UIButton buttonWithType:UIButtonTypeSystem];
-        [_clearButton setTitle:@"Xóa" forState:UIControlStateNormal];
-        [_clearButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-        _clearButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
-        _clearButton.backgroundColor = [UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:0.94];
-        _clearButton.layer.cornerRadius = 16;
-        [_clearButton addTarget:self action:@selector(clearTapped) forControlEvents:UIControlEventTouchUpInside];
-        _cancelButton = [UIButton buttonWithType:UIButtonTypeSystem];
-        [_cancelButton setTitle:@"Hủy" forState:UIControlStateNormal];
-        [_cancelButton setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
-        _cancelButton.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
-        _cancelButton.backgroundColor = HTCardBase();
-        _cancelButton.layer.cornerRadius = 16;
-        _cancelButton.hidden = YES;
-        [_cancelButton addTarget:self action:@selector(collapse) forControlEvents:UIControlEventTouchUpInside];
-        [_headerView addSubview:_cancelButton];
         _headerLabel.adjustsFontSizeToFitWidth = YES;
         _headerLabel.minimumScaleFactor = 0.7;
+        [HTPanel addShadow:_headerLabel];
+        _mainButton = [HTPanel pill:@"Thu gọn" target:self action:@selector(mainTapped)];
+        _cancelButton = [HTPanel pill:@"Hủy" target:self action:@selector(collapse)];
+        _actionBar = [UIStackView new];
+        _actionBar.spacing = 8;
+        _actionBar.distribution = UIStackViewDistributionFillProportionally;
         [_headerView addSubview:_headerLabel];
-        [_headerView addSubview:_clearButton];
+        [_headerView addSubview:_mainButton];
+        [_headerView addSubview:_cancelButton];
+        [_headerView addSubview:_actionBar];
         [self addSubview:_headerView];
 
-        _scrollView = [UIScrollView new];
+        _listClip = [UIView new];
+        _listClip.hidden = YES;
+        _fade = [CAGradientLayer layer];
+        _fade.colors = @[(id)UIColor.blackColor.CGColor, (id)UIColor.blackColor.CGColor, (id)UIColor.clearColor.CGColor];
+        _scrollView = [HTScrollView new];
         _scrollView.showsVerticalScrollIndicator = NO;
         _scrollView.contentInsetAdjustmentBehavior = UIScrollViewContentInsetAdjustmentNever;
         _cardStack = [UIStackView new];
         _cardStack.axis = UILayoutConstraintAxisVertical;
         _cardStack.spacing = 8;
         [_scrollView addSubview:_cardStack];
-        [self addSubview:_scrollView];
+        [_listClip addSubview:_scrollView];
+        [self addSubview:_listClip];
     }
     return self;
+}
+
++ (UIButton *)pill:(NSString *)title target:(id)target action:(SEL)action {
+    UIButton *button = [UIButton buttonWithType:UIButtonTypeSystem];
+    [button setTitle:title forState:UIControlStateNormal];
+    [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    button.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
+    button.titleLabel.adjustsFontSizeToFitWidth = YES;
+    button.backgroundColor = HTCardBase();
+    button.layer.cornerRadius = 16;
+    [button addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
+    return button;
 }
 
 + (void)addShadow:(UIView *)view {
@@ -527,7 +597,8 @@ static const CGFloat kDeleteWidth = 84;
 
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *hit = [super hitTest:point withEvent:event];
-    return (hit == self || hit == self.iconsView || hit == self.headerView) ? nil : hit;
+    if (hit == self.iconsView && self.iconsView.scrollEnabled) return hit;
+    return (hit == self || hit == self.iconsView || hit == self.headerView || hit == self.listClip || hit == self.actionBar) ? nil : hit;
 }
 
 // Vừa lên màn hình: tính lại xem ô thông báo gốc nào cần ẩn.
@@ -548,20 +619,26 @@ static const CGFloat kDeleteWidth = 84;
     [self setNeedsLayout];
 }
 
+- (CGFloat)panelWidth {
+    return self.bounds.size.width > 100 ? self.bounds.size.width : UIScreen.mainScreen.bounds.size.width;
+}
+
 #pragma mark Trạng thái
 
-- (HTGroup *)openGroup {
+- (HTGroup *)groupFor:(NSString *)section {
+    if (!section) return nil;
     for (HTGroup *group in self.groups) {
-        if ([group.section isEqualToString:self.openSection]) return group;
+        if ([group.section isEqualToString:section]) return group;
     }
     return nil;
 }
 
 - (void)reload {
     self.groups = [HTStore shared].groups;
-    if (![self openGroup]) self.openSection = nil;
+    if (![self groupFor:self.openSection]) self.openSection = nil;
+    if (![self groupFor:self.menuSection]) self.menuSection = nil;
     if (self.groups.count == 0) self.confirmingClearAll = NO;
-    if (self.page * (kMaxCells - 1) >= (NSInteger)self.groups.count) self.page = 0;
+    if (![self paged] || self.page * ([self maxCells] - 1) >= (NSInteger)self.groups.count) self.page = 0;
     [self rebuildIcons];
     [self rebuildCards];
     [self setNeedsLayout];
@@ -569,36 +646,56 @@ static const CGFloat kDeleteWidth = 84;
 
 - (void)collapse {
     self.flashToken++;
-    if (!self.openSection && self.page == 0 && !self.confirmingClearAll) return;
+    if (self.headerView.hidden && !self.openSection && self.page == 0) return;
     self.confirmingClearAll = NO;
-    [self.expandedKeys removeAllObjects];
+    self.menuSection = nil;
     self.openSection = nil;
+    [self.expandedKeys removeAllObjects];
+    [self.expandedSenders removeAllObjects];
     self.page = 0;
     [self reload];
 }
 
-- (void)flashSection:(NSString *)section {
-    // Người dùng đang xem app khác thì không cướp chỗ.
-    if (self.confirmingClearAll || (self.openSection && ![self.openSection isEqualToString:section])) return;
-    self.openSection = section;
-    [self reload];
+// Tự thu lại nếu sau một lúc không ai chạm vào.
+- (void)collapseAfter:(NSTimeInterval)delay {
     NSUInteger token = ++self.flashToken;
     __weak typeof(self) weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(kFlashDuration * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(delay * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
         if (weakSelf.flashToken == token) [weakSelf collapse];
     });
 }
 
-#pragma mark Dựng giao diện
+- (void)flashSection:(NSString *)section {
+    // Người dùng đang xem app khác hoặc đang mở menu thì không cướp chỗ.
+    if (self.confirmingClearAll || self.menuSection) return;
+    if (self.openSection && ![self.openSection isEqualToString:section]) return;
+    BOOL alreadyReading = self.openSection != nil;
+    self.openSection = section;
+    [self reload];
+    if (!alreadyReading) [self collapseAfter:kFlashDuration];
+}
 
-- (CGFloat)iconSize { return round(kFullIcon * HTPrefs.iconScale); }
+#pragma mark Hàng icon
+
+- (BOOL)swipeMode { return HTPrefs.rowMode == 2; }
+- (NSInteger)perRow { return HTPrefs.rowMode == 0 ? 6 : 7; }
+- (NSInteger)maxCells { return [self perRow] * 2; }
+- (BOOL)paged { return ![self swipeMode] && (NSInteger)self.groups.count > [self maxCells]; }
+
+- (CGFloat)iconSize {
+    CGFloat size = round(kFullIcon * HTPrefs.iconScale);
+    if ([self swipeMode]) return size;
+    // Icon to quá thì tự co lại cho đủ số icon một hàng.
+    NSInteger perRow = [self perRow];
+    return MIN(size, floor(([self panelWidth] - 2 * kSideMargin - (perRow - 1) * 8) / perRow));
+}
 
 - (void)rebuildIcons {
     for (UIView *view in self.iconsView.subviews.copy) [view removeFromSuperview];
 
     NSInteger count = self.groups.count;
-    BOOL paged = count > kMaxCells;
-    NSInteger pageSize = paged ? kMaxCells - 1 : kMaxCells;
+    BOOL paged = [self paged];
+    NSInteger pageSize = paged ? [self maxCells] - 1 : count;
     NSInteger start = paged ? self.page * pageSize : 0;
     NSInteger end = MIN(start + pageSize, count);
 
@@ -620,7 +717,8 @@ static const CGFloat kDeleteWidth = 84;
     CGFloat size = [self iconSize];
     HTIconButton *button = [HTIconButton buttonWithType:UIButtonTypeCustom];
     button.accessibilityIdentifier = group.section;
-    button.accessibilityLabel = [NSString stringWithFormat:@"%@, %lu thông báo", group.name, (unsigned long)group.requests.count];
+    button.accessibilityLabel = [NSString stringWithFormat:@"%@, %lu thông báo%@", group.name,
+        (unsigned long)group.requests.count, group.pinned ? @", đã ghim" : @""];
     [button addTarget:self action:@selector(iconTapped:) forControlEvents:UIControlEventTouchUpInside];
     UILongPressGestureRecognizer *press = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(iconPressed:)];
     press.minimumPressDuration = 0.4;
@@ -634,7 +732,7 @@ static const CGFloat kDeleteWidth = 84;
     image.layer.cornerRadius = size * 0.225;
     image.layer.cornerCurve = kCACornerCurveContinuous;
     image.clipsToBounds = YES;
-    if ([group.section isEqualToString:self.openSection]) {
+    if ([group.section isEqualToString:self.menuSection ?: self.openSection]) {
         image.layer.borderWidth = 2;
         image.layer.borderColor = UIColor.whiteColor.CGColor;
     }
@@ -652,45 +750,125 @@ static const CGFloat kDeleteWidth = 84;
     badge.layer.cornerRadius = 9;
     badge.clipsToBounds = YES;
     [button addSubview:badge];
+
+    if (group.pinned) {
+        UIImageView *pin = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"pin.fill"
+            withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:8 weight:UIImageSymbolWeightBold]]];
+        pin.contentMode = UIViewContentModeCenter;
+        pin.tintColor = [UIColor colorWithRed:0.25 green:0.14 blue:0.01 alpha:1];
+        pin.backgroundColor = [UIColor colorWithRed:0.98 green:0.78 blue:0.46 alpha:1];
+        pin.frame = CGRectMake(-5, size - 11, 16, 16);
+        pin.layer.cornerRadius = 8;
+        pin.clipsToBounds = YES;
+        [button addSubview:pin];
+    }
     return button;
 }
 
+#pragma mark Tiêu đề, menu, danh sách thẻ
+
 - (void)rebuildCards {
     for (UIView *view in self.cardStack.arrangedSubviews.copy) [view removeFromSuperview];
-    HTGroup *group = [self openGroup];
+    for (UIView *view in self.actionBar.arrangedSubviews.copy) [view removeFromSuperview];
+    HTGroup *menu = [self groupFor:self.menuSection];
+    HTGroup *group = [self groupFor:self.openSection];
     BOOL confirming = self.confirmingClearAll;
-    self.headerView.hidden = !group && !confirming;
-    self.scrollView.hidden = !group || confirming;
+
+    self.headerView.hidden = !group && !menu && !confirming;
+    self.listClip.hidden = !group || menu || confirming;
     self.cancelButton.hidden = !confirming;
-    [self.clearButton setTitle:confirming ? @"Xóa hết" : @"Xóa" forState:UIControlStateNormal];
-    self.clearButton.backgroundColor = confirming ? UIColor.systemRedColor : HTCardBase();
+    self.actionBar.hidden = !menu || confirming;
+    [self.mainButton setTitle:confirming ? @"Xóa hết" : menu ? @"Xong" : @"Thu gọn" forState:UIControlStateNormal];
+    self.mainButton.backgroundColor = confirming ? UIColor.systemRedColor : HTCardBase();
+
     if (confirming) {
         NSUInteger total = 0;
         for (HTGroup *item in self.groups) total += item.requests.count;
         self.headerLabel.text = [NSString stringWithFormat:@"Xóa hết %lu thông báo?", (unsigned long)total];
         return;
     }
+    if (menu) {
+        self.headerLabel.text = menu.name;
+        [self buildMenuFor:menu];
+        return;
+    }
     if (!group) return;
     self.headerLabel.text = group.name;
+
+    CGFloat cardWidth = [self panelWidth] - 2 * kSideMargin;
     NSUInteger shown = 0;
-    CGFloat panelWidth = self.bounds.size.width > 100 ? self.bounds.size.width : UIScreen.mainScreen.bounds.size.width;
-    CGFloat cardWidth = panelWidth - 2 * kSideMargin;
-    for (id request in group.requests) {
+    for (NSArray *thread in [self threadsOf:group]) {
         if (++shown > 30) break;
-        NSString *key = [[HTStore shared] keyOf:request] ?: @"";
-        HTCard *card = [[HTCard alloc] initWithRequest:request group:group width:cardWidth
-                                              expanded:[self.expandedKeys containsObject:key]];
-        __weak typeof(self) weakSelf = self;
-        card.onToggle = ^{ [weakSelf toggleExpanded:key]; };
-        [card addTarget:self action:@selector(cardTapped:) forControlEvents:UIControlEventTouchUpInside];
-        HTRow *row = [[HTRow alloc] initWithCard:card];
-        row.willOpen = ^(HTRow *opening) {
-            weakSelf.flashToken++;      // đang thao tác thì đừng tự thu lại
-            [weakSelf closeRowsExcept:opening];
-        };
-        row.onDelete = ^(HTRow *deleting) { [weakSelf clear:@[deleting.card.request]]; };
-        [self.cardStack addArrangedSubview:row];
+        BOOL hidden = [HTStore contentHiddenFor:thread.firstObject];
+        NSString *sender = [self senderOf:thread.firstObject];
+        BOOL open = thread.count > 1 && !hidden && [self.expandedSenders containsObject:sender];
+        // Đang gộp: thẻ đại diện cho cả nhóm. Đang mở: mỗi tin một thẻ, vuốt xóa được từng tin.
+        [self addCardFor:open ? @[thread.firstObject] : thread total:thread.count sender:hidden ? nil : sender
+                    open:open group:group width:cardWidth indent:0];
+        if (!open) continue;
+        for (NSUInteger i = 1; i < MIN(thread.count, 20u); i++) {
+            [self addCardFor:@[thread[i]] total:1 sender:nil open:NO group:group width:cardWidth indent:16];
+        }
     }
+}
+
+// Tin đang ẩn nội dung thì gộp chung một thẻ, không để lộ có bao nhiêu người gửi.
+- (NSString *)senderOf:(id)request {
+    if ([HTStore contentHiddenFor:request]) return @"";
+    return HTString(HTGet(HTGet(request, @"content"), @"title")) ?: @"";
+}
+
+- (NSArray<NSArray *> *)threadsOf:(HTGroup *)group {
+    NSMutableArray<NSMutableArray *> *threads = [NSMutableArray array];
+    NSMutableDictionary<NSString *, NSMutableArray *> *bySender = [NSMutableDictionary dictionary];
+    for (id request in group.requests) {
+        NSString *sender = [self senderOf:request];
+        BOOL hidden = [HTStore contentHiddenFor:request];
+        BOOL merge = HTPrefs.groupSender && (hidden || sender.length > 0);
+        NSMutableArray *thread = merge ? bySender[sender] : nil;
+        if (!thread) {
+            thread = [NSMutableArray array];
+            [threads addObject:thread];
+            if (merge) bySender[sender] = thread;
+        }
+        [thread addObject:request];
+    }
+    return threads;
+}
+
+- (void)addCardFor:(NSArray *)requests total:(NSUInteger)total sender:(NSString *)sender open:(BOOL)open
+             group:(HTGroup *)group width:(CGFloat)width indent:(CGFloat)indent {
+    NSString *key = [[HTStore shared] keyOf:requests.firstObject] ?: @"";
+    HTCard *card = [[HTCard alloc] initWithRequests:requests total:total canOpen:sender != nil open:open group:group
+                                              width:width - indent expanded:[self.expandedKeys containsObject:key]];
+    __weak typeof(self) weakSelf = self;
+    card.onToggle = ^{ [weakSelf toggle:key in:weakSelf.expandedKeys]; };
+    card.onToggleThread = ^{ [weakSelf toggle:sender in:weakSelf.expandedSenders]; };
+    [card addTarget:self action:@selector(cardTapped:) forControlEvents:UIControlEventTouchUpInside];
+    HTRow *row = [[HTRow alloc] initWithCard:card indent:indent];
+    row.willOpen = ^(HTRow *opening) {
+        weakSelf.flashToken++;      // đang thao tác thì đừng tự thu lại
+        [weakSelf closeRowsExcept:opening];
+    };
+    row.onDelete = ^(HTRow *deleting) { [weakSelf clear:deleting.card.requests]; };
+    [self.cardStack addArrangedSubview:row];
+}
+
+- (void)buildMenuFor:(HTGroup *)group {
+    NSMutableArray<NSString *> *visiblePins = [NSMutableArray array];
+    for (HTGroup *item in self.groups) if (item.pinned) [visiblePins addObject:item.section];
+    NSUInteger index = [visiblePins indexOfObject:group.section];
+    if (group.pinned && index > 0) [self addAction:@"←" label:@"Đưa sang trái" selector:@selector(moveLeft)];
+    if (group.pinned && index + 1 < visiblePins.count) [self addAction:@"→" label:@"Đưa sang phải" selector:@selector(moveRight)];
+    [self addAction:group.pinned ? @"Bỏ ghim" : @"Ghim lên đầu" label:nil selector:@selector(togglePin)];
+    [self addAction:[NSString stringWithFormat:@"Xóa %lu tin", (unsigned long)group.requests.count] label:nil selector:@selector(clearApp)];
+    [self addAction:@"Xóa hết app" label:@"Xóa hết thông báo của mọi app" selector:@selector(askClearAll)];
+}
+
+- (void)addAction:(NSString *)title label:(NSString *)label selector:(SEL)selector {
+    UIButton *button = [HTPanel pill:title target:self action:selector];
+    if (label) button.accessibilityLabel = label;
+    [self.actionBar addArrangedSubview:button];
 }
 
 #pragma mark Bố cục
@@ -700,40 +878,68 @@ static const CGFloat kDeleteWidth = 84;
     CGFloat width = self.bounds.size.width, height = self.bounds.size.height;
     if (width < 100 || height < 100) return;
 
-    // Icon: tối đa 6 cái một hàng, hàng cuối cân giữa.
     CGFloat size = [self iconSize];
-    CGFloat available = width - 2 * kSideMargin;
-    CGFloat gap = MIN(20, (available - kPerRow * size) / (kPerRow - 1));
     NSArray<UIView *> *icons = self.iconsView.subviews;
-    NSInteger count = icons.count, rows = (count + kPerRow - 1) / kPerRow;
-    CGFloat iconsHeight = rows > 0 ? rows * size + (rows - 1) * kRowGap : 0;
-    CGFloat iconsTop = self.topInset;
+    NSInteger count = icons.count;
+    CGFloat iconsTop = self.topInset, iconsHeight = 0;
+    if ([self swipeMode]) {
+        // Một hàng: vừa màn hình thì cân giữa, dài hơn thì vuốt ngang.
+        CGFloat gap = 18, total = count > 0 ? count * size + (count - 1) * gap : 0;
+        CGFloat left = MAX(kSideMargin + 6, (width - total) / 2);
+        for (NSInteger i = 0; i < count; i++) icons[i].frame = CGRectMake(left + i * (size + gap), 0, size, size);
+        iconsHeight = count > 0 ? size : 0;
+        CGFloat contentWidth = MAX(width, total + 2 * left);
+        self.iconsView.contentSize = CGSizeMake(contentWidth, iconsHeight);
+        self.iconsView.scrollEnabled = contentWidth > width + 1;
+    } else {
+        // Hàng cuối cân giữa.
+        NSInteger perRow = [self perRow], rows = (count + perRow - 1) / perRow;
+        CGFloat gap = MIN(20, (width - 2 * kSideMargin - perRow * size) / (perRow - 1));
+        iconsHeight = rows > 0 ? rows * size + (rows - 1) * kRowGap : 0;
+        for (NSInteger i = 0; i < count; i++) {
+            NSInteger row = i / perRow, column = i % perRow, inRow = MIN(perRow, count - row * perRow);
+            CGFloat rowWidth = inRow * size + (inRow - 1) * gap;
+            icons[i].frame = CGRectMake((width - rowWidth) / 2 + column * (size + gap), row * (size + kRowGap), size, size);
+        }
+        self.iconsView.contentSize = CGSizeMake(width, iconsHeight);
+        self.iconsView.scrollEnabled = NO;
+    }
     self.iconsView.frame = CGRectMake(0, iconsTop, width, iconsHeight);
-    for (NSInteger i = 0; i < count; i++) {
-        NSInteger row = i / kPerRow, column = i % kPerRow;
-        NSInteger inRow = MIN(kPerRow, count - row * kPerRow);
-        CGFloat rowWidth = inRow * size + (inRow - 1) * gap;
-        icons[i].frame = CGRectMake((width - rowWidth) / 2 + column * (size + gap), row * (size + kRowGap), size, size);
+    CGFloat maxOffset = MAX(0, self.iconsView.contentSize.width - width);
+    if (!self.iconsView.isDragging && !self.iconsView.isDecelerating && self.iconsView.contentOffset.x > maxOffset) {
+        self.iconsView.contentOffset = CGPointMake(maxOffset, 0);
     }
 
     CGFloat cardsWidth = width - 2 * kSideMargin;
     CGFloat headerTop = iconsTop + iconsHeight + 14;
-    CGFloat clearWidth = self.confirmingClearAll ? 80 : 60;
-    CGFloat cancelWidth = self.confirmingClearAll ? 64 : 0;     // gồm cả khoảng hở 8pt
-    self.headerView.frame = CGRectMake(kSideMargin, headerTop, cardsWidth, 32);
-    self.clearButton.frame = CGRectMake(cardsWidth - clearWidth, 0, clearWidth, 32);
-    self.cancelButton.frame = CGRectMake(cardsWidth - clearWidth - cancelWidth, 0, 56, 32);
-    self.headerLabel.frame = CGRectMake(4, 0, cardsWidth - clearWidth - cancelWidth - 16, 32);
-    if (self.scrollView.hidden) return;
+    CGFloat mainWidth = 80, cancelWidth = self.confirmingClearAll ? 64 : 0;     // gồm cả khoảng hở 8pt
+    self.headerView.frame = CGRectMake(kSideMargin, headerTop, cardsWidth, self.actionBar.hidden ? 32 : 76);
+    self.mainButton.frame = CGRectMake(cardsWidth - mainWidth, 0, mainWidth, 32);
+    self.cancelButton.frame = CGRectMake(cardsWidth - mainWidth - cancelWidth, 0, 56, 32);
+    self.headerLabel.frame = CGRectMake(4, 0, cardsWidth - mainWidth - cancelWidth - 16, 32);
+    self.actionBar.frame = CGRectMake(0, 42, cardsWidth, 34);
+
+    if (self.listClip.hidden) return;
     CGFloat contentHeight = [self.cardStack systemLayoutSizeFittingSize:CGSizeMake(cardsWidth, 0)
                                           withHorizontalFittingPriority:UILayoutPriorityRequired
                                                 verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
     CGFloat cardsTop = headerTop + 40;
-    CGFloat cardsHeight = MIN(contentHeight, MAX(80, height - self.bottomInset - cardsTop));
+    CGFloat room = MAX(80, height - self.bottomInset - cardsTop);
+    BOOL scrolls = contentHeight > room + 1;
+    CGFloat cardsHeight = scrolls ? room : contentHeight;
     self.cardStack.frame = CGRectMake(0, 0, cardsWidth, contentHeight);
-    self.scrollView.contentSize = CGSizeMake(cardsWidth, contentHeight);
-    self.scrollView.scrollEnabled = contentHeight > cardsHeight + 1;
-    self.scrollView.frame = CGRectMake(kSideMargin, cardsTop, cardsWidth, cardsHeight);
+    self.listClip.frame = CGRectMake(kSideMargin, cardsTop, cardsWidth, cardsHeight);
+    self.scrollView.frame = self.listClip.bounds;
+    // Chừa thêm đáy để thẻ cuối cuộn lên khỏi phần mờ.
+    self.scrollView.contentSize = CGSizeMake(cardsWidth, contentHeight + (scrolls ? kFadeHeight : 0));
+    self.scrollView.scrollEnabled = scrolls;
+
+    [CATransaction begin];
+    [CATransaction setDisableActions:YES];
+    self.fade.frame = self.listClip.bounds;
+    self.fade.locations = @[@0, @(1 - kFadeHeight / MAX(cardsHeight, kFadeHeight + 1)), @1];
+    self.listClip.layer.mask = scrolls ? self.fade : nil;
+    [CATransaction commit];
 }
 
 #pragma mark Chạm
@@ -741,8 +947,10 @@ static const CGFloat kDeleteWidth = 84;
 - (void)iconTapped:(UIButton *)button {
     self.flashToken++;
     NSString *section = button.accessibilityIdentifier;
+    BOOL wasMenu = self.menuSection != nil || self.confirmingClearAll;
     self.confirmingClearAll = NO;
-    self.openSection = [section isEqualToString:self.openSection] ? nil : section;
+    self.menuSection = nil;
+    self.openSection = !wasMenu && [section isEqualToString:self.openSection] ? nil : section;
     self.scrollView.contentOffset = CGPointZero;
     [self reload];
 }
@@ -750,41 +958,79 @@ static const CGFloat kDeleteWidth = 84;
 - (void)moreTapped {
     self.flashToken++;
     self.confirmingClearAll = NO;
+    self.menuSection = nil;
     self.openSection = nil;
     self.page++;        // reload tự quay về 0 khi hết trang
     [self reload];
 }
 
-// Nhấn giữ icon: hỏi lại rồi mới xóa hết, thay cho nút X của iOS.
+// Nhấn giữ icon: ghim, đổi chỗ, xóa.
 - (void)iconPressed:(UILongPressGestureRecognizer *)press {
-    if (press.state != UIGestureRecognizerStateBegan) return;
-    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
-    NSUInteger token = ++self.flashToken;
-    self.confirmingClearAll = YES;
-    // Chờ cử chỉ kết thúc mới dựng lại icon, vì icon đang giữ cử chỉ này.
-    dispatch_async(dispatch_get_main_queue(), ^{
+    if (press.state == UIGestureRecognizerStateBegan) {
+        [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
+        self.confirmingClearAll = NO;
+        self.menuSection = press.view.accessibilityIdentifier;
         [self rebuildCards];
         [self setNeedsLayout];
-    });
-    __weak typeof(self) weakSelf = self;
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 6 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{
-        if (weakSelf.flashToken == token) [weakSelf collapse];
-    });
+        [self collapseAfter:10];
+    } else if (press.state == UIGestureRecognizerStateEnded || press.state == UIGestureRecognizerStateCancelled) {
+        // Nhấc tay rồi mới dựng lại icon, vì icon đang giữ cử chỉ này.
+        dispatch_async(dispatch_get_main_queue(), ^{ [self reload]; });
+    }
 }
 
-- (void)clearTapped {
+- (void)togglePin {
+    [HTPrefs togglePin:self.menuSection];
+    [self reload];
+    [self collapseAfter:10];
+}
+
+- (void)moveLeft { [self movePinBy:-1]; }
+- (void)moveRight { [self movePinBy:1]; }
+
+// Đổi chỗ với app ghim đang hiện kế bên; app ghim đang vắng mặt giữ nguyên vị trí.
+- (void)movePinBy:(NSInteger)step {
+    NSMutableArray<NSString *> *visible = [NSMutableArray array];
+    for (HTGroup *group in self.groups) if (group.pinned) [visible addObject:group.section];
+    NSUInteger index = self.menuSection ? [visible indexOfObject:self.menuSection] : NSNotFound;
+    if (index == NSNotFound) return;
+    NSInteger target = (NSInteger)index + step;
+    if (target < 0 || target >= (NSInteger)visible.count) return;
+    [HTPrefs swapPin:self.menuSection with:visible[target]];
+    [self reload];
+    [self collapseAfter:10];
+}
+
+- (void)clearApp {
+    HTGroup *group = [self groupFor:self.menuSection];
+    self.menuSection = nil;
+    self.openSection = nil;
+    if (group) [self clear:group.requests.copy];
+    [self reload];
+}
+
+- (void)askClearAll {
+    self.menuSection = nil;
+    self.confirmingClearAll = YES;
+    [self reload];
+    [self collapseAfter:8];
+}
+
+- (void)mainTapped {
     self.flashToken++;
     if (self.confirmingClearAll) {
         NSMutableArray *all = [NSMutableArray array];
         for (HTGroup *group in self.groups) [all addObjectsFromArray:group.requests];
         self.confirmingClearAll = NO;
+        self.openSection = nil;
         [self clear:all];
-        [self rebuildCards];
-        [self setNeedsLayout];
-        return;
+        [self reload];
+    } else if (self.menuSection) {
+        self.menuSection = nil;     // quay lại app đang xem dở, nếu có
+        [self reload];
+    } else {
+        [self collapse];
     }
-    HTGroup *group = [self openGroup];
-    if (group) [self clear:group.requests.copy];
 }
 
 - (void)clear:(NSArray *)requests {
@@ -802,9 +1048,10 @@ static const CGFloat kDeleteWidth = 84;
     });
 }
 
-- (void)toggleExpanded:(NSString *)key {
+- (void)toggle:(NSString *)key in:(NSMutableSet<NSString *> *)set {
+    if (!key) return;
     self.flashToken++;      // đang đọc thì đừng tự thu lại
-    if ([self.expandedKeys containsObject:key]) [self.expandedKeys removeObject:key]; else [self.expandedKeys addObject:key];
+    if ([set containsObject:key]) [set removeObject:key]; else [set addObject:key];
     [self rebuildCards];
     [self setNeedsLayout];
     [self layoutIfNeeded];
@@ -826,7 +1073,7 @@ static const CGFloat kDeleteWidth = 84;
         [(HTRow *)card.superview setOpen:NO animated:YES];
         return;
     }
-    [[HTStore shared] open:card.request];
+    [[HTStore shared] open:card.requests.firstObject];
 }
 
 @end

@@ -17,6 +17,10 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) CGFloat iconScale;       // 0.6 - 1.0
 @property (class, nonatomic, readonly) BOOL otp;
 @property (class, nonatomic, readonly) BOOL fullWidth;          // icon lên cạnh tiêu đề, chữ hết chiều ngang
+@property (class, nonatomic, readonly) BOOL groupSender;        // gộp tin cùng người gửi
+@property (class, nonatomic, readonly) NSInteger rowMode;       // 0: 6 icon, 1: 7 icon, 2: một hàng vuốt ngang
+@property (class, nonatomic, readonly) CGFloat listBottom;      // danh sách dừng cách đáy bao nhiêu
+@property (class, nonatomic, readonly) NSArray<NSString *> *pins;       // app ưu tiên, theo thứ tự từ trái
 @property (class, nonatomic, readonly) NSInteger lines;
 @property (class, nonatomic, readonly) CGFloat titleSize;
 @property (class, nonatomic, readonly) CGFloat bodySize;
@@ -26,6 +30,8 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) NSInteger style;         // HTCardStyle
 @property (class, nonatomic, readonly) CGFloat topOffset;       // vị trí hàng icon, tính từ đỉnh màn hình
 + (void)reload;
++ (void)togglePin:(NSString *)section;
++ (void)swapPin:(NSString *)first with:(NSString *)second;
 @end
 
 typedef NS_ENUM(NSInteger, HTCardStyle) {
@@ -41,6 +47,7 @@ typedef NS_ENUM(NSInteger, HTCardStyle) {
 @interface HTGroup : NSObject
 @property (nonatomic, copy) NSString *section;      // thường là bundle id
 @property (nonatomic, copy) NSString *name;
+@property (nonatomic, assign) BOOL pinned;
 @property (nonatomic, strong) UIImage *icon;
 @property (nonatomic, strong) UIImage *squareIcon;  // icon chưa bị bo góc sẵn, để tự bo
 @property (nonatomic, strong) UIColor *color;       // màu chủ đạo của icon, đã làm sáng cho dễ đọc trên nền tối

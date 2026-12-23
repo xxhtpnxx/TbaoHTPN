@@ -2,11 +2,13 @@
 
 Gom thông báo trên màn hình khóa iOS 16 thành hàng icon theo từng app (jailbreak rootless).
 
-- Tối đa 6 icon một hàng, 2 hàng, hàng cuối cân giữa. Nhiều hơn 12 app thì có ô "+N".
-- Chạm icon để xem thông báo, chạm thẻ để mở, "Xóa" để dọn cả app.
+- 6 hoặc 7 icon một hàng (tối đa 2 hàng, dư thì có ô "+N"), hoặc một hàng vuốt ngang.
+- Nhấn giữ icon để ghim app ưu tiên lên đầu, đổi thứ tự, xóa. App không ghim xếp theo tin mới nhất.
+- Gộp tin cùng người gửi vào một thẻ.
+- Chạm icon để xem thông báo, chạm thẻ để mở app.
 - Hàng icon nằm dưới đồng hồ, thẻ có viền và tiêu đề theo màu icon app.
 - 5 kiểu thẻ: Đường kẻ, Dải nền, Nhuộm màu, Cột icon, Bong bóng. Viền sáng tối theo tin mới cũ.
-- Vuốt thẻ sang trái để xóa một thông báo, nhấn giữ icon để xóa hết.
+- Vuốt thẻ sang trái để xóa một thông báo.
 - Tin có mã OTP thì có nút copy (tự xóa khỏi clipboard sau 2 phút).
 - Hiện nội dung luôn luôn hoặc chỉ khi mở khóa. Tin dài có nút "Xem thêm".
 - Chỉnh cỡ icon (60-100%), vị trí, bóng mờ trong Cài đặt > TbaoHTPN.

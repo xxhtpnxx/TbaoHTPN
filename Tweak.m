@@ -60,7 +60,7 @@ static void HTPositionPanel(void) {
     UIViewController *host = sHost;
     if (!sPanel || !host) return;
     CGRect bounds = host.view.bounds;
-    CGFloat inset = 125;
+    CGFloat inset = HTPrefs.listBottom;
 
     UIViewController *adjunct = HTIvar(host, "_adjunctListViewController");
     if ([adjunct isKindOfClass:UIViewController.class] && adjunct.isViewLoaded) {

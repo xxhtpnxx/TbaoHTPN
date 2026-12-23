@@ -26,9 +26,11 @@ NSString *HTString(id value) {
 
 #pragma mark - Cài đặt
 
-static BOOL sEnabled = YES, sAlwaysShow = NO, sFullWidth = YES, sAutoExpand = YES, sShadow = YES, sOTP = YES;
+static BOOL sEnabled = YES, sAlwaysShow = NO, sFullWidth = YES, sGroupSender = YES, sAutoExpand = YES, sShadow = YES, sOTP = YES;
 static CGFloat sIconScale = 0.7, sTopOffset = 222;
-static NSInteger sStyle = HTCardStyleLine, sLines = 3;
+static NSInteger sStyle = HTCardStyleLine, sLines = 3, sRowMode = 1;
+static CGFloat sListBottom = 142;
+static NSArray<NSString *> *sPins;
 static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner = 0.12, sCardCorner = 10;
 
 @implementation HTPrefs
@@ -50,6 +52,13 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     NSNumber *show = [self number:@"showContent"];
     sAlwaysShow = show ? show.integerValue == 1 : ![([self number:@"privacy"] ?: @YES) boolValue];
     sFullWidth = [([self number:@"fullWidth"] ?: @YES) boolValue];
+    sGroupSender = [([self number:@"groupSender"] ?: @YES) boolValue];
+    sRowMode = lround([self value:@"rowMode" fallback:1 min:0 max:2]);
+    sListBottom = [self value:@"listBottom" fallback:142 min:90 max:320];
+    id pins = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("pinned"), CFSTR("com.htpn.tbaohtpn")));
+    NSMutableArray *valid = [NSMutableArray array];
+    if ([pins isKindOfClass:NSArray.class]) for (id pin in pins) if ([pin isKindOfClass:NSString.class]) [valid addObject:pin];
+    sPins = valid.copy;
     sLines = lround([self value:@"lines" fallback:3 min:2 max:10]);
     sTitleSize = round([self value:@"titleSize" fallback:16 min:12 max:22]);
     sBodySize = round([self value:@"bodySize" fallback:14 min:11 max:18]);
@@ -68,6 +77,31 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (BOOL)alwaysShow { return sAlwaysShow; }
 + (BOOL)fullWidth { return sFullWidth; }
 + (NSInteger)lines { return sLines; }
++ (BOOL)groupSender { return sGroupSender; }
++ (NSInteger)rowMode { return sRowMode; }
++ (CGFloat)listBottom { return sListBottom; }
++ (NSArray<NSString *> *)pins { return sPins ?: @[]; }
+
++ (void)savePins:(NSArray<NSString *> *)pins {
+    sPins = pins.copy;
+    CFPreferencesSetAppValue(CFSTR("pinned"), (__bridge CFArrayRef)sPins, CFSTR("com.htpn.tbaohtpn"));
+    CFPreferencesAppSynchronize(CFSTR("com.htpn.tbaohtpn"));
+}
+
++ (void)togglePin:(NSString *)section {
+    if (!section) return;
+    NSMutableArray *pins = self.pins.mutableCopy;
+    if ([pins containsObject:section]) [pins removeObject:section]; else [pins addObject:section];
+    [self savePins:pins];
+}
+
++ (void)swapPin:(NSString *)first with:(NSString *)second {
+    NSMutableArray *pins = self.pins.mutableCopy;
+    NSUInteger a = [pins indexOfObject:first], b = [pins indexOfObject:second];
+    if (a == NSNotFound || b == NSNotFound) return;
+    [pins exchangeObjectAtIndex:a withObjectAtIndex:b];
+    [self savePins:pins];
+}
 + (CGFloat)titleSize { return sTitleSize; }
 + (CGFloat)bodySize { return sBodySize; }
 + (CGFloat)cardIconScale { return sCardIconScale; }
@@ -170,7 +204,16 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
         }
         [group.requests addObject:request];
     }
-    return groups;
+    // App ghim đứng đầu theo thứ tự đã xếp; còn lại giữ thứ tự mới nhất trước.
+    NSMutableArray<HTGroup *> *ordered = [NSMutableArray array];
+    for (NSString *pin in HTPrefs.pins) {
+        HTGroup *group = bySection[pin];
+        if (!group || group.pinned) continue;
+        group.pinned = YES;
+        [ordered addObject:group];
+    }
+    for (HTGroup *group in groups) if (!group.pinned) [ordered addObject:group];
+    return ordered;
 }
 
 - (NSArray *)infoFor:(NSString *)section request:(id)request {
