@@ -792,9 +792,9 @@ static const CGFloat kDeleteWidth = 84;
 
 - (void)reload {
     self.groups = [HTStore shared].groups;
-    if (![self groupFor:self.openSection]) self.openSection = nil;
+    if ([self groupFor:self.openSection].requests.count == 0) self.openSection = nil;
     if (![self groupFor:self.menuSection]) self.menuSection = nil;
-    if (self.groups.count == 0) self.confirmingClearAll = NO;
+    if ([HTStore shared].requestCount == 0) self.confirmingClearAll = NO;
     if (![self paged] || self.page * ([self maxCells] - 1) >= (NSInteger)self.groups.count) self.page = 0;
     [self rebuildIcons];
     [self rebuildCards];
@@ -877,8 +877,9 @@ static const CGFloat kDeleteWidth = 84;
     CGFloat size = [self iconSize];
     HTIconButton *button = [HTIconButton buttonWithType:UIButtonTypeCustom];
     button.accessibilityIdentifier = group.section;
-    button.accessibilityLabel = [NSString stringWithFormat:@"%@, %lu thông báo%@", group.name,
-        (unsigned long)group.requests.count, group.pinned ? @", đã ghim" : @""];
+    NSUInteger count = group.requests.count;
+    button.accessibilityLabel = count == 0 ? [NSString stringWithFormat:@"%@, đã ghim, không có thông báo, chạm để mở app", group.name]
+        : [NSString stringWithFormat:@"%@, %lu thông báo%@", group.name, (unsigned long)count, group.pinned ? @", đã ghim" : @""];
     [button addTarget:self action:@selector(iconTapped:) forControlEvents:UIControlEventTouchUpInside];
     UILongPressGestureRecognizer *press = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(iconPressed:)];
     press.minimumPressDuration = 0.4;
@@ -896,9 +897,9 @@ static const CGFloat kDeleteWidth = 84;
         image.layer.borderWidth = 2;
         image.layer.borderColor = UIColor.whiteColor.CGColor;
     }
+    image.alpha = count == 0 ? 0.6 : 1;      // app ghim đang không có tin
     [button addSubview:image];
 
-    NSUInteger count = group.requests.count;
     UILabel *badge = [UILabel new];
     badge.font = [UIFont systemFontOfSize:12 weight:UIFontWeightSemibold];
     badge.text = count > 99 ? @"99+" : [NSString stringWithFormat:@"%lu", (unsigned long)count];
@@ -909,7 +910,7 @@ static const CGFloat kDeleteWidth = 84;
     badge.frame = CGRectMake(size - width + 6, -6, width, 18);
     badge.layer.cornerRadius = 9;
     badge.clipsToBounds = YES;
-    [button addSubview:badge];
+    if (count > 0) [button addSubview:badge];
 
     if (group.pinned) {
         UIImageView *pin = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"pin.fill"
@@ -934,7 +935,7 @@ static const CGFloat kDeleteWidth = 84;
     HTGroup *group = [self groupFor:self.openSection];
     BOOL confirming = self.confirmingClearAll;
 
-    BOOL feed = !group && !menu && !confirming && HTPrefs.feedMode != 0 && self.groups.count > 0;
+    BOOL feed = !group && !menu && !confirming && HTPrefs.feedMode != 0 && [HTStore shared].requestCount > 0;
     self.headerView.hidden = !group && !menu && !confirming && !feed;
     self.listClip.hidden = (!group && !feed) || menu || confirming;
     self.mainButton.hidden = feed;
@@ -1060,8 +1061,8 @@ static const CGFloat kDeleteWidth = 84;
     if (group.pinned && index > 0) [self addAction:@"←" label:@"Đưa sang trái" selector:@selector(moveLeft)];
     if (group.pinned && index + 1 < visiblePins.count) [self addAction:@"→" label:@"Đưa sang phải" selector:@selector(moveRight)];
     [self addAction:group.pinned ? @"Bỏ ghim" : @"Ghim lên đầu" label:nil selector:@selector(togglePin)];
-    [self addAction:[NSString stringWithFormat:@"Xóa %lu tin", (unsigned long)group.requests.count] label:nil selector:@selector(clearApp)];
-    [self addAction:@"Xóa hết app" label:@"Xóa hết thông báo của mọi app" selector:@selector(askClearAll)];
+    if (group.requests.count) [self addAction:[NSString stringWithFormat:@"Xóa %lu tin", (unsigned long)group.requests.count] label:nil selector:@selector(clearApp)];
+    if ([HTStore shared].requestCount) [self addAction:@"Xóa hết app" label:@"Xóa hết thông báo của mọi app" selector:@selector(askClearAll)];
 }
 
 - (void)addAction:(NSString *)title label:(NSString *)label selector:(SEL)selector {
@@ -1151,6 +1152,12 @@ static const CGFloat kDeleteWidth = 84;
     BOOL wasMenu = self.menuSection != nil || self.confirmingClearAll;
     self.confirmingClearAll = NO;
     self.menuSection = nil;
+    // App ghim không có thông báo: icon là lối tắt mở app. Đang mở menu thì chỉ đóng menu.
+    if ([self groupFor:section].requests.count == 0) {
+        [self reload];
+        if (!wasMenu) [[HTStore shared] openApp:section];
+        return;
+    }
     self.openSection = !wasMenu && [section isEqualToString:self.openSection] ? nil : section;
     self.scrollView.contentOffset = CGPointZero;
     [self reload];

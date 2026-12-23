@@ -31,8 +31,8 @@ static CGFloat sIconScale = 0.7, sTopOffset = 222;
 static NSInteger sStyle = HTCardStyleLine, sLines = 3, sRowMode = 1;
 static CGFloat sListBottom = 142;
 static UIColor *sTitleColor, *sLunarColor;
-static NSInteger sFeedMode = 1, sFeedLimit = 20, sClockFont, sLunarMode = 1;
-static BOOL sKeypad = YES;
+static NSInteger sFeedMode = 2, sFeedLimit = 20, sClockFont, sLunarMode = 1;
+static BOOL sKeypad = YES, sAlwaysPins = YES;
 static CGFloat sKeypadBottom = 68, sClockScale = 1, sClockOffset, sLunarSize = 17;
 static NSString *sClockFontName;
 static NSArray<NSString *> *sPins;
@@ -65,8 +65,9 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     if ([pins isKindOfClass:NSArray.class]) for (id pin in pins) if ([pin isKindOfClass:NSString.class]) [valid addObject:pin];
     sPins = valid.copy;
     sTitleColor = [self readTitleColor];
-    sFeedMode = lround([self value:@"feedMode" fallback:1 min:0 max:2]);
+    sFeedMode = lround([self value:@"feedMode" fallback:2 min:0 max:2]);
     sFeedLimit = lround([self value:@"feedLimit" fallback:20 min:5 max:50]);
+    sAlwaysPins = [([self number:@"alwaysPins"] ?: @YES) boolValue];
     sKeypad = [([self number:@"keypad"] ?: @YES) boolValue];
     sKeypadBottom = [self value:@"keypadBottom" fallback:68 min:40 max:220];
     sClockFont = lround([self value:@"clockFont" fallback:0 min:0 max:7]);
@@ -96,6 +97,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (BOOL)fullWidth { return sFullWidth; }
 + (UIColor *)titleColor { return sTitleColor; }
 + (NSInteger)feedMode { return sFeedMode; }
++ (BOOL)alwaysPins { return sAlwaysPins; }
 + (NSInteger)feedLimit { return sFeedLimit; }
 + (BOOL)keypad { return sKeypad; }
 + (CGFloat)keypadBottom { return sKeypadBottom; }
@@ -265,6 +267,20 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     if (self.onChange) self.onChange(newSection);
 }
 
+- (NSUInteger)requestCount { return self.requests.count; }
+
+- (HTGroup *)groupFor:(NSString *)section request:(id)request {
+    NSArray *info = [self infoFor:section request:request];
+    HTGroup *group = [HTGroup new];
+    group.section = section;
+    group.requests = [NSMutableArray array];
+    group.name = info[0];
+    group.icon = info[1];
+    group.color = info[2];
+    group.squareIcon = info[3];
+    return group;
+}
+
 - (NSArray<HTGroup *> *)groups {
     NSArray *sorted = [self.requests.allValues sortedArrayUsingComparator:^NSComparisonResult(id a, id b) {
         return [[self dateOf:b] compare:[self dateOf:a]];
@@ -275,14 +291,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
         NSString *section = [self sectionOf:request];
         HTGroup *group = bySection[section];
         if (!group) {
-            group = [HTGroup new];
-            group.section = section;
-            group.requests = [NSMutableArray array];
-            NSArray *info = [self infoFor:section request:request];
-            group.name = info[0];
-            group.icon = info[1];
-            group.color = info[2];
-            group.squareIcon = info[3];
+            group = [self groupFor:section request:request];
             bySection[section] = group;
             [groups addObject:group];
         }
@@ -292,6 +301,14 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     NSMutableArray<HTGroup *> *ordered = [NSMutableArray array];
     for (NSString *pin in HTPrefs.pins) {
         HTGroup *group = bySection[pin];
+        if (!group && HTPrefs.alwaysPins) {
+            group = [self groupFor:pin request:nil];
+            if ([group.name isEqualToString:pin]) {     // không lấy được tên: app đã gỡ
+                [self.appInfo removeObjectForKey:pin];
+                continue;
+            }
+            bySection[pin] = group;
+        }
         if (!group || group.pinned) continue;
         group.pinned = YES;
         [ordered addObject:group];
@@ -429,6 +446,32 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
         ((void (*)(id, SEL, id, id, id, BOOL, id, id))objc_msgSend)(delegate, selector, controller, action, request, YES, @{}, completion);
     } @catch (NSException *exception) {
         HTLog(@"Mở lỗi: %@", exception);
+    }
+}
+
+// Mở app như một lối tắt. Máy còn khóa thì iOS tự hỏi Face ID hoặc mật mã trước.
+- (void)openApp:(NSString *)bundleID {
+    if (!bundleID) return;
+    void *handle = dlopen("/System/Library/PrivateFrameworks/FrontBoardServices.framework/FrontBoardServices", RTLD_LAZY);
+    NSMutableDictionary *options = [NSMutableDictionary dictionary];
+    for (NSString *name in @[@"FBSOpenApplicationOptionKeyPromptUnlockDevice", @"FBSOpenApplicationOptionKeyUnlockDevice"]) {
+        NSString *const __unsafe_unretained *key = handle ? (NSString *const __unsafe_unretained *)dlsym(handle, name.UTF8String) : NULL;
+        if (key && *key) options[*key] = @YES;
+    }
+    @try {
+        id service = HTGet((id)objc_getClass("FBSSystemService"), @"sharedService");
+        SEL open = NSSelectorFromString(@"openApplication:options:withResult:");
+        if ([service respondsToSelector:open] && [service methodSignatureForSelector:open].numberOfArguments == 5) {
+            void (^result)(NSError *) = ^(NSError *error) { if (error) HTLog(@"Mở %@ lỗi: %@", bundleID, error); };
+            ((void (*)(id, SEL, id, id, id))objc_msgSend)(service, open, bundleID, options, result);
+            return;
+        }
+        id workspace = HTGet((id)objc_getClass("LSApplicationWorkspace"), @"defaultWorkspace");
+        SEL simple = NSSelectorFromString(@"openApplicationWithBundleID:");
+        if ([workspace respondsToSelector:simple]) ((BOOL (*)(id, SEL, id))objc_msgSend)(workspace, simple, bundleID);
+        else HTLog(@"THIẾU: không có hàm mở app");
+    } @catch (NSException *exception) {
+        HTLog(@"Mở %@ lỗi: %@", bundleID, exception);
     }
 }
 

@@ -21,6 +21,7 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) NSInteger rowMode;       // 0: 6 icon, 1: 7 icon, 2: một hàng vuốt ngang
 @property (class, nonatomic, readonly) CGFloat listBottom;      // danh sách dừng cách đáy bao nhiêu
 @property (class, nonatomic, readonly) NSArray<NSString *> *pins;       // app ưu tiên, theo thứ tự từ trái
+@property (class, nonatomic, readonly) BOOL alwaysPins;         // app ghim luôn hiện, kể cả khi không có thông báo
 @property (class, nonatomic, readonly) NSInteger feedMode;      // 0: ẩn, 1: một dòng, 2: thẻ đầy đủ
 @property (class, nonatomic, readonly) NSInteger feedLimit;
 @property (class, nonatomic, readonly) BOOL keypad;
@@ -81,6 +82,8 @@ typedef NS_ENUM(NSInteger, HTCardStyle) {
 - (void)clearRequests:(NSArray *)requests;
 @property (nonatomic, copy) NSString *lastError;    // lý do lần xóa gần nhất không gọi được
 - (void)open:(id)request;
+- (void)openApp:(NSString *)bundleID;
+- (NSUInteger)requestCount;
 
 + (BOOL)deviceUnlocked;
 + (BOOL)contentHiddenFor:(id)request;

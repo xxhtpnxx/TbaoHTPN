@@ -254,7 +254,7 @@
 			<key>key</key>
 			<string>feedMode</string>
 			<key>default</key>
-			<integer>1</integer>
+			<integer>2</integer>
 			<key>detail</key>
 			<string>PSListItemsController</string>
 			<key>validValues</key>
@@ -650,7 +650,7 @@
 			<key>label</key>
 			<string>Hàng icon</string>
 			<key>footerText</key>
-			<string>Nhấn giữ icon trên màn hình khóa để ghim lên đầu, đổi thứ tự hoặc xóa.</string>
+			<string>Nhấn giữ icon trên màn hình khóa để ghim lên đầu, đổi thứ tự hoặc xóa. App ghim không có tin thì icon mờ, chạm để mở app.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -675,6 +675,20 @@
 				<string>7 icon một hàng</string>
 				<string>Một hàng vuốt ngang</string>
 			</array>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Luôn hiện app đã ghim</string>
+			<key>key</key>
+			<string>alwaysPins</string>
+			<key>default</key>
+			<true/>
 			<key>defaults</key>
 			<string>com.htpn.tbaohtpn</string>
 			<key>PostNotification</key>

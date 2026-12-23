@@ -49,7 +49,7 @@ static void HTUpdateCell(UIView *cell) {
         } else {
             id controller = HTIvar(cell, "_contentViewController");
             Class noticeClass = objc_getClass("NCNotificationViewController");
-            hide = store.groups.count > 0 && (!controller || (noticeClass && [controller isKindOfClass:noticeClass]));
+            hide = store.requestCount > 0 && (!controller || (noticeClass && [controller isKindOfClass:noticeClass]));
         }
     }
     HTSetHidden(cell, hide);

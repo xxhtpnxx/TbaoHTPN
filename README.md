@@ -3,7 +3,7 @@
 Gom thông báo trên màn hình khóa iOS 16 thành hàng icon theo từng app (jailbreak rootless).
 
 - 6 hoặc 7 icon một hàng (tối đa 2 hàng, dư thì có ô "+N"), hoặc một hàng vuốt ngang.
-- Nhấn giữ icon (hoặc bấm "⋯") để ghim app ưu tiên lên đầu, đổi thứ tự, xóa. App không ghim xếp theo tin mới nhất.
+- Nhấn giữ icon (hoặc bấm "⋯") để ghim app ưu tiên lên đầu, đổi thứ tự, xóa. App ghim luôn hiện, không có tin thì chạm để mở app. App không ghim xếp theo tin mới nhất.
 - Gộp tin cùng người gửi vào một thẻ.
 - Chạm icon để xem thông báo, chạm thẻ để mở app.
 - Hàng icon nằm dưới đồng hồ, thẻ có viền và tiêu đề theo màu icon app.
