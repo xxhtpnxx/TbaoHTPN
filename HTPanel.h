@@ -1,7 +1,8 @@
 #import <UIKit/UIKit.h>
 
 // Hàng icon + danh sách bung ra. Chỗ trống không chặn chạm của màn hình khóa.
-@interface HTPanel : UIView
+@interface HTPanel : UIView <UIGestureRecognizerDelegate>
+@property (nonatomic, copy) UIGestureRecognizer *(^wallpaperGesture)(void);     // cử chỉ nhấn giữ đổi hình nền của iOS
 @property (nonatomic, assign) CGFloat topInset;         // đỉnh hàng icon
 @property (nonatomic, assign) CGFloat bottomInset;      // phần đáy phải chừa, đã tính trình phát nhạc
 - (void)reload;

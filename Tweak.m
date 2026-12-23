@@ -210,12 +210,25 @@ static void hook_listDidLoad(id self, SEL _cmd) {
     [HTStore shared].listController = self;
 }
 
+// Cử chỉ đổi hình nền nằm ở màn hình khóa bao ngoài host.
+static UIGestureRecognizer *HTWallpaperGesture(void) {
+    Class cover = objc_getClass("CSCoverSheetViewController");
+    if (!cover) return nil;
+    for (UIResponder *next = sHost; next; next = next.nextResponder) {
+        if (![next isKindOfClass:cover]) continue;
+        id gesture = HTIvar(next, "_posterSwitcherGestureRecognizer");
+        return [gesture isKindOfClass:UIGestureRecognizer.class] ? gesture : nil;
+    }
+    return nil;
+}
+
 static void (*orig_hostDidLoad)(UIViewController *, SEL);
 static void hook_hostDidLoad(UIViewController *self, SEL _cmd) {
     orig_hostDidLoad(self, _cmd);
     sHost = self;
     [sPanel removeFromSuperview];
     sPanel = [[HTPanel alloc] initWithFrame:self.view.bounds];
+    sPanel.wallpaperGesture = ^{ return HTWallpaperGesture(); };
     [self.view addSubview:sPanel];
     HTRefresh();
     HTLog(@"Đã gắn hàng icon vào %@", self.class);

@@ -533,6 +533,15 @@ static const CGFloat kDeleteWidth = 84;
         _topInset = 222;
         _bottomInset = 142;
 
+        // Nhấn giữ trên icon hoặc thẻ không được mở màn hình đổi hình nền. Chỗ trống vẫn như cũ,
+        // vì hitTest trả nil ở đó nên cử chỉ này không nhận chạm.
+        UILongPressGestureRecognizer *guard = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(guardFired:)];
+        guard.minimumPressDuration = 0.15;
+        guard.cancelsTouchesInView = NO;
+        guard.delaysTouchesEnded = NO;
+        guard.delegate = self;
+        [self addGestureRecognizer:guard];
+
         _iconsView = [HTScrollView new];
         _iconsView.clipsToBounds = NO;      // số đếm nhô ra ngoài icon
         _iconsView.showsHorizontalScrollIndicator = NO;
@@ -549,7 +558,7 @@ static const CGFloat kDeleteWidth = 84;
         _headerLabel.minimumScaleFactor = 0.7;
         [HTPanel addShadow:_headerLabel];
         _mainButton = [HTPanel pill:@"Thu gọn" target:self action:@selector(mainTapped)];
-        _cancelButton = [HTPanel pill:@"Hủy" target:self action:@selector(collapse)];
+        _cancelButton = [HTPanel pill:@"Hủy" target:self action:@selector(secondTapped)];
         _actionBar = [UIStackView new];
         _actionBar.spacing = 8;
         _actionBar.distribution = UIStackViewDistributionFillProportionally;
@@ -617,6 +626,27 @@ static const CGFloat kDeleteWidth = 84;
     if (fabs(_bottomInset - bottomInset) < 0.5) return;
     _bottomInset = bottomInset;
     [self setNeedsLayout];
+}
+
+- (BOOL)isWallpaperGesture:(UIGestureRecognizer *)gesture {
+    return gesture && self.wallpaperGesture && gesture == self.wallpaperGesture();
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldRecognizeSimultaneouslyWithGestureRecognizer:(UIGestureRecognizer *)other {
+    return ![self isWallpaperGesture:other];
+}
+
+- (BOOL)gestureRecognizer:(UIGestureRecognizer *)gesture shouldBeRequiredToFailByGestureRecognizer:(UIGestureRecognizer *)other {
+    return [self isWallpaperGesture:other];
+}
+
+// Tắt rồi bật lại ngay để hủy lần nhấn đang được iOS theo dõi.
+- (void)guardFired:(UILongPressGestureRecognizer *)press {
+    if (press.state != UIGestureRecognizerStateBegan || !self.wallpaperGesture) return;
+    UIGestureRecognizer *gesture = self.wallpaperGesture();
+    if (!gesture.enabled) return;
+    gesture.enabled = NO;
+    gesture.enabled = YES;
 }
 
 - (CGFloat)panelWidth {
@@ -776,7 +806,9 @@ static const CGFloat kDeleteWidth = 84;
 
     self.headerView.hidden = !group && !menu && !confirming;
     self.listClip.hidden = !group || menu || confirming;
-    self.cancelButton.hidden = !confirming;
+    self.cancelButton.hidden = menu && !confirming;
+    [self.cancelButton setTitle:confirming ? @"Hủy" : @"⋯" forState:UIControlStateNormal];
+    self.cancelButton.accessibilityLabel = confirming ? @"Hủy" : @"Ghim, đổi thứ tự, xóa";
     self.actionBar.hidden = !menu || confirming;
     [self.mainButton setTitle:confirming ? @"Xóa hết" : menu ? @"Xong" : @"Thu gọn" forState:UIControlStateNormal];
     self.mainButton.backgroundColor = confirming ? UIColor.systemRedColor : HTCardBase();
@@ -912,7 +944,7 @@ static const CGFloat kDeleteWidth = 84;
 
     CGFloat cardsWidth = width - 2 * kSideMargin;
     CGFloat headerTop = iconsTop + iconsHeight + 14;
-    CGFloat mainWidth = 80, cancelWidth = self.confirmingClearAll ? 64 : 0;     // gồm cả khoảng hở 8pt
+    CGFloat mainWidth = 80, cancelWidth = self.cancelButton.hidden ? 0 : 64;     // gồm cả khoảng hở 8pt
     self.headerView.frame = CGRectMake(kSideMargin, headerTop, cardsWidth, self.actionBar.hidden ? 32 : 76);
     self.mainButton.frame = CGRectMake(cardsWidth - mainWidth, 0, mainWidth, 32);
     self.cancelButton.frame = CGRectMake(cardsWidth - mainWidth - cancelWidth, 0, 56, 32);
@@ -977,6 +1009,14 @@ static const CGFloat kDeleteWidth = 84;
         // Nhấc tay rồi mới dựng lại icon, vì icon đang giữ cử chỉ này.
         dispatch_async(dispatch_get_main_queue(), ^{ [self reload]; });
     }
+}
+
+// "Hủy" khi đang hỏi xóa hết, còn lại là "⋯" mở menu của app đang xem.
+- (void)secondTapped {
+    if (self.confirmingClearAll || !self.openSection) { [self collapse]; return; }
+    self.menuSection = self.openSection;
+    [self reload];
+    [self collapseAfter:10];
 }
 
 - (void)togglePin {
