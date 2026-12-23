@@ -215,6 +215,78 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>Màu chữ tiêu đề</string>
+			<key>footerText</key>
+			<string>Muốn màu riêng: chọn "Mã màu tự nhập" rồi gõ mã, ví dụ FF66CC. Mã sai thì dùng màu app.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>Màu tiêu đề</string>
+			<key>key</key>
+			<string>titleColor</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+				<integer>3</integer>
+				<integer>4</integer>
+				<integer>5</integer>
+				<integer>6</integer>
+				<integer>7</integer>
+				<integer>8</integer>
+				<integer>9</integer>
+				<integer>10</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>Theo màu app</string>
+				<string>Trắng</string>
+				<string>Vàng</string>
+				<string>Cam</string>
+				<string>Đỏ</string>
+				<string>Hồng</string>
+				<string>Tím</string>
+				<string>Xanh dương</string>
+				<string>Xanh ngọc</string>
+				<string>Xanh lá</string>
+				<string>Mã màu tự nhập</string>
+			</array>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>label</key>
+			<string>Mã màu</string>
+			<key>key</key>
+			<string>titleHex</string>
+			<key>default</key>
+			<string></string>
+			<key>placeholder</key>
+			<string>FF66CC</string>
+			<key>noAutoCorrect</key>
+			<true/>
+			<key>autoCaps</key>
+			<string>none</string>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>Cỡ chữ nội dung</string>
 		</dict>
 		<dict>

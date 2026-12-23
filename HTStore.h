@@ -24,6 +24,7 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) NSInteger lines;
 @property (class, nonatomic, readonly) CGFloat titleSize;
 @property (class, nonatomic, readonly) CGFloat bodySize;
+@property (class, nonatomic, readonly) UIColor *titleColor;     // nil: theo màu app
 @property (class, nonatomic, readonly) CGFloat cardIconScale;   // 0.6 - 1.5
 @property (class, nonatomic, readonly) CGFloat iconCorner;      // tỉ lệ bo so với cạnh icon
 @property (class, nonatomic, readonly) CGFloat cardCorner;
@@ -64,6 +65,8 @@ typedef NS_ENUM(NSInteger, HTCardStyle) {
 - (void)add:(id)request;
 - (void)replace:(id)request;
 - (void)remove:(id)request;
+- (void)syncWith:(NSArray *)requests;               // thay toàn bộ bằng danh sách đọc từ iOS
+@property (nonatomic, copy) void (^syncNow)(void);
 - (void)clearRequests:(NSArray *)requests;
 @property (nonatomic, copy) NSString *lastError;    // lý do lần xóa gần nhất không gọi được
 - (void)open:(id)request;

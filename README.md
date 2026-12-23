@@ -10,6 +10,7 @@ Gom thông báo trên màn hình khóa iOS 16 thành hàng icon theo từng app 
 - 5 kiểu thẻ: Đường kẻ, Dải nền, Nhuộm màu, Cột icon, Bong bóng. Viền sáng tối theo tin mới cũ.
 - Vuốt thẻ sang trái để xóa một thông báo.
 - Tin có mã OTP thì có nút copy (tự xóa khỏi clipboard sau 2 phút).
+- Đổi màu chữ tiêu đề: theo app, 9 màu có sẵn hoặc tự nhập mã màu.
 - Hiện nội dung luôn luôn hoặc chỉ khi mở khóa. Tin dài có nút "Xem thêm".
 - Chỉnh cỡ icon (60-100%), vị trí, bóng mờ trong Cài đặt > TbaoHTPN.
 

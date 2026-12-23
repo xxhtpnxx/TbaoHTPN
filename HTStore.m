@@ -30,6 +30,7 @@ static BOOL sEnabled = YES, sAlwaysShow = NO, sFullWidth = YES, sGroupSender = Y
 static CGFloat sIconScale = 0.7, sTopOffset = 222;
 static NSInteger sStyle = HTCardStyleLine, sLines = 3, sRowMode = 1;
 static CGFloat sListBottom = 142;
+static UIColor *sTitleColor;
 static NSArray<NSString *> *sPins;
 static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner = 0.12, sCardCorner = 10;
 
@@ -59,6 +60,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     NSMutableArray *valid = [NSMutableArray array];
     if ([pins isKindOfClass:NSArray.class]) for (id pin in pins) if ([pin isKindOfClass:NSString.class]) [valid addObject:pin];
     sPins = valid.copy;
+    sTitleColor = [self readTitleColor];
     sLines = lround([self value:@"lines" fallback:3 min:2 max:10]);
     sTitleSize = round([self value:@"titleSize" fallback:16 min:12 max:22]);
     sBodySize = round([self value:@"bodySize" fallback:14 min:11 max:18]);
@@ -76,6 +78,33 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (BOOL)enabled { return sEnabled; }
 + (BOOL)alwaysShow { return sAlwaysShow; }
 + (BOOL)fullWidth { return sFullWidth; }
++ (UIColor *)titleColor { return sTitleColor; }
+
+// Mã màu dạng RRGGBB hoặc RGB, có hay không có dấu #.
++ (UIColor *)colorFromHex:(NSString *)text {
+    NSString *hex = [[text stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet]
+        stringByReplacingOccurrencesOfString:@"#" withString:@""];
+    if (hex.length == 3) {
+        unichar c[3];
+        [hex getCharacters:c range:NSMakeRange(0, 3)];
+        hex = [NSString stringWithFormat:@"%C%C%C%C%C%C", c[0], c[0], c[1], c[1], c[2], c[2]];
+    }
+    NSCharacterSet *other = [NSCharacterSet characterSetWithCharactersInString:@"0123456789abcdefABCDEF"].invertedSet;
+    if (hex.length != 6 || [hex rangeOfCharacterFromSet:other].location != NSNotFound) return nil;
+    unsigned int value = 0;
+    [[NSScanner scannerWithString:hex] scanHexInt:&value];
+    return [UIColor colorWithRed:((value >> 16) & 255) / 255.0 green:((value >> 8) & 255) / 255.0 blue:(value & 255) / 255.0 alpha:1];
+}
+
++ (UIColor *)readTitleColor {
+    NSArray<NSString *> *presets = @[@"", @"FFFFFF", @"FFD60A", @"FF9F0A", @"FF6961", @"FF7EB6", @"C39BFF", @"64B5FF", @"5EEAD4", @"6EE787"];
+    NSInteger index = [self number:@"titleColor"].integerValue;
+    if (index > 0 && index < (NSInteger)presets.count) return [self colorFromHex:presets[index]];
+    if (index != (NSInteger)presets.count) return nil;      // mục cuối là mã tự nhập
+    id text = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("titleHex"), CFSTR("com.htpn.tbaohtpn")));
+    return [text isKindOfClass:NSString.class] ? [self colorFromHex:text] : nil;    // mã sai thì về màu app
+}
+
 + (NSInteger)lines { return sLines; }
 + (BOOL)groupSender { return sGroupSender; }
 + (NSInteger)rowMode { return sRowMode; }
@@ -179,6 +208,23 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     if (!key || !self.requests[key]) return;
     [self.requests removeObjectForKey:key];
     if (self.onChange) self.onChange(nil);
+}
+
+- (void)syncWith:(NSArray *)requests {
+    NSMutableDictionary<NSString *, id> *fresh = [NSMutableDictionary dictionary];
+    NSString *newSection = nil;
+    BOOL changed = NO;
+    for (id request in requests) {
+        NSString *key = [self keyOf:request];
+        if (!key || fresh[key]) continue;
+        fresh[key] = request;
+        id old = self.requests[key];
+        if (old != request) changed = YES;
+        if (!old && fabs([self dateOf:request].timeIntervalSinceNow) < 10) newSection = [self sectionOf:request];
+    }
+    if (!changed && fresh.count == self.requests.count) return;
+    self.requests = fresh;
+    if (self.onChange) self.onChange(newSection);
 }
 
 - (NSArray<HTGroup *> *)groups {

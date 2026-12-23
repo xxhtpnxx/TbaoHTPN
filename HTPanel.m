@@ -103,7 +103,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         icon.translatesAutoresizingMaskIntoConstraints = NO;
 
         BOOL whiteTitle = style == HTCardStyleBand || style == HTCardStyleTint;
-        UIColor *titleColor = whiteTitle ? UIColor.whiteColor : HTMix(group.color, MAX(brightness, 0.85));
+        UIColor *titleColor = HTPrefs.titleColor ?: whiteTitle ? UIColor.whiteColor : HTMix(group.color, MAX(brightness, 0.85));
         UILabel *titleLabel = [HTCard label:title ?: group.name font:[UIFont systemFontOfSize:HTPrefs.titleSize weight:UIFontWeightHeavy] color:titleColor];
         UILabel *timeLabel = [HTCard label:[HTCard timeText:date] font:[UIFont systemFontOfSize:12]
                                      color:[UIColor colorWithWhite:whiteTitle ? 0.92 : 0.75 alpha:1]];
@@ -1039,6 +1039,7 @@ static const CGFloat kDeleteWidth = 84;
     // iOS không xóa thì báo ngay trên màn hình, khỏi phải đọc log.
     __weak typeof(self) weakSelf = self;
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, (int64_t)(1.5 * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{
+        if (store.syncNow) store.syncNow();
         BOOL remains = NO;
         for (id request in requests) remains |= [store contains:request];
         if (!remains) return;
