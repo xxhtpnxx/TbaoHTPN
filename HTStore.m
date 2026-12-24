@@ -33,7 +33,7 @@ static NSInteger sStyle = HTCardStyleLine, sLines = 3, sRowMode = 1;
 static CGFloat sListBottom = 142;
 static UIColor *sTitleColor, *sLunarColor;
 static NSInteger sFeedMode = 2, sFeedLimit = 20, sClockFont, sLunarMode = 1;
-static BOOL sKeypad = YES, sAlwaysPins = YES;
+static BOOL sKeypad = YES, sAlwaysPins = YES, sDimPins = NO;
 static CGFloat sKeypadBottom = 68, sClockScale = 1, sClockOffset, sLunarSize = 17;
 static NSString *sClockFontName, *sCardColor;
 static NSInteger sCardFill = 1;
@@ -75,6 +75,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     sCardOpacity = [self value:@"cardOpacity" fallback:45 min:10 max:90] / 100;
     sCardBorder = [([self number:@"cardBorder"] ?: @YES) boolValue];
     sCardColor = [self string:@"cardColor"];
+    sDimPins = [([self number:@"dimPins"] ?: @NO) boolValue];
     sAlwaysPins = [([self number:@"alwaysPins"] ?: @YES) boolValue];
     sKeypad = [([self number:@"keypad"] ?: @YES) boolValue];
     sKeypadBottom = [self value:@"keypadBottom" fallback:68 min:40 max:220];
@@ -106,6 +107,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (UIColor *)titleColor { return sTitleColor; }
 + (NSInteger)feedMode { return sFeedMode; }
 + (BOOL)alwaysPins { return sAlwaysPins; }
++ (BOOL)dimPins { return sDimPins; }
 + (NSInteger)feedLimit { return sFeedLimit; }
 + (BOOL)keypad { return sKeypad; }
 + (CGFloat)keypadBottom { return sKeypadBottom; }

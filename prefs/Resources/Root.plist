@@ -724,7 +724,7 @@
 			<key>label</key>
 			<string>Hàng icon</string>
 			<key>footerText</key>
-			<string>Nhấn giữ icon trên màn hình khóa để ghim lên đầu, đổi thứ tự hoặc xóa. App ghim không có tin thì icon mờ, chạm để mở app.</string>
+			<string>Nhấn giữ icon trên màn hình khóa để ghim lên đầu, đổi thứ tự hoặc xóa. App ghim không có tin thì chạm icon để mở app.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -763,6 +763,20 @@
 			<string>alwaysPins</string>
 			<key>default</key>
 			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Làm mờ app ghim khi không có tin</string>
+			<key>key</key>
+			<string>dimPins</string>
+			<key>default</key>
+			<false/>
 			<key>defaults</key>
 			<string>com.htpn.tbaohtpn</string>
 			<key>PostNotification</key>

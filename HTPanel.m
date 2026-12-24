@@ -897,7 +897,7 @@ static const CGFloat kDeleteWidth = 84;
         image.layer.borderWidth = 2;
         image.layer.borderColor = UIColor.whiteColor.CGColor;
     }
-    image.alpha = count == 0 ? 0.6 : 1;      // app ghim đang không có tin
+    image.alpha = count == 0 && HTPrefs.dimPins ? 0.6 : 1;
     [button addSubview:image];
 
     UILabel *badge = [UILabel new];

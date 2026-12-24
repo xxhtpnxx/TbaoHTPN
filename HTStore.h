@@ -22,6 +22,7 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) CGFloat listBottom;      // danh sách dừng cách đáy bao nhiêu
 @property (class, nonatomic, readonly) NSArray<NSString *> *pins;       // app ưu tiên, theo thứ tự từ trái
 @property (class, nonatomic, readonly) BOOL alwaysPins;         // app ghim luôn hiện, kể cả khi không có thông báo
+@property (class, nonatomic, readonly) BOOL dimPins;            // làm mờ app ghim khi không có tin
 @property (class, nonatomic, readonly) NSInteger feedMode;      // 0: ẩn, 1: một dòng, 2: thẻ đầy đủ
 @property (class, nonatomic, readonly) NSInteger feedLimit;
 @property (class, nonatomic, readonly) BOOL keypad;
