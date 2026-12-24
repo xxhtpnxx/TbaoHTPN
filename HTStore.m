@@ -34,7 +34,8 @@ static CGFloat sListBottom = 142;
 static UIColor *sTitleColor, *sLunarColor;
 static NSInteger sFeedMode = 2, sFeedLimit = 20, sClockFont, sLunarMode = 1;
 static BOOL sKeypad = YES, sAlwaysPins = YES, sDimPins = NO;
-static CGFloat sKeypadBottom = 68, sClockScale = 1, sClockOffset, sLunarSize = 17;
+static CGFloat sKeypadBottom = 68, sClockScale = 1, sClockOffset, sLunarSize = 17, sClockTop = 64, sDateSize = 17;
+static BOOL sClockCompact = YES, sHideHint = YES;
 static NSString *sClockFontName, *sCardColor;
 static NSInteger sCardFill = 1;
 static BOOL sLiquidAll = NO, sLiquidReal = YES;
@@ -85,6 +86,10 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     sClockFontName = [self string:@"clockFontName"];
     sClockScale = [self value:@"clockPercent" fallback:100 min:50 max:150] / 100;
     sClockOffset = [self value:@"clockOffset" fallback:0 min:-40 max:300];
+    sClockCompact = lround([self value:@"clockLayout" fallback:1 min:0 max:1]) == 1;
+    sClockTop = [self value:@"clockTop" fallback:64 min:40 max:200];
+    sDateSize = [self value:@"dateSize" fallback:17 min:11 max:26];
+    sHideHint = [([self number:@"hideHint"] ?: @YES) boolValue];
     sLunarMode = lround([self value:@"lunarMode" fallback:1 min:0 max:3]);
     sLunarSize = [self value:@"lunarSize" fallback:17 min:11 max:28];
     NSInteger lunarColor = lround([self value:@"lunarColor" fallback:2 min:1 max:9]);
@@ -125,6 +130,10 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (NSString *)clockFontName { return sClockFontName; }
 + (CGFloat)clockScale { return sClockScale; }
 + (CGFloat)clockOffset { return sClockOffset; }
++ (BOOL)clockCompact { return sClockCompact; }
++ (CGFloat)clockTop { return sClockTop; }
++ (CGFloat)dateSize { return sDateSize; }
++ (BOOL)hideHint { return sHideHint; }
 + (NSInteger)lunarMode { return sLunarMode; }
 + (CGFloat)lunarSize { return sLunarSize; }
 + (UIColor *)lunarColor { return sLunarColor ?: UIColor.whiteColor; }

@@ -75,7 +75,7 @@ static void HTPositionPanel(void) {
     CGRect bounds = host.view.bounds;
     CGFloat height = bounds.size.height;
     // Đồng hồ to ra, dời xuống hay có thêm dòng âm lịch thì hàng icon chạy theo.
-    CGFloat clockBottom = MAX(60, HTPrefs.topOffset + HTClock.extraHeight);
+    CGFloat clockBottom = HTClock.iconsTop;
     CGFloat top = clockBottom, bottom = HTPrefs.listBottom;
 
     for (UIView *view in sObstacles.allObjects) {
@@ -321,6 +321,23 @@ static void hook_dateLayout(UIView *self, SEL _cmd) {
     [HTClock styleDateView:self];
 }
 
+// Chữ "Vuốt lên để mở" nằm đúng chỗ nút bàn phím.
+static __weak UIView *sHintView;
+static void HTUpdateHint(UIView *view) {
+    BOOL hide = HTPrefs.enabled && HTPrefs.hideHint;
+    for (NSString *name in @[@"_callToActionLabelContainerView", @"_callToActionLabel"]) {
+        UIView *part = HTIvar(view, name.UTF8String);
+        if ([part isKindOfClass:UIView.class]) HTSetHidden(part, hide);
+    }
+}
+
+static void (*orig_hintLayout)(UIView *, SEL);
+static void hook_hintLayout(UIView *self, SEL _cmd) {
+    orig_hintLayout(self, _cmd);
+    sHintView = self;
+    HTUpdateHint(self);
+}
+
 static void HTTrackObstacle(UIView *view) {
     [sObstacles addObject:view];
     HTSchedulePosition();
@@ -384,6 +401,7 @@ __attribute__((constructor)) static void HTInit(void) {
         HTHook("NCNotificationListSectionHeaderView", @"layoutSubviews", 0, (IMP)hook_headerLayout, &orig_headerLayout);
         HTHook("NCNotificationListCell", @"setHidden:", 1, (IMP)hook_cellSetHidden, &orig_cellSetHidden);
         HTHook("NCNotificationListSupplementaryHostingView", @"layoutSubviews", 0, (IMP)hook_supplementLayout, &orig_supplementLayout);
+        HTHook("CSTeachableMomentsContainerView", @"layoutSubviews", 0, (IMP)hook_hintLayout, &orig_hintLayout);
         HTHook("CSProminentTimeView", @"layoutSubviews", 0, (IMP)hook_timeLayout, &orig_timeLayout);
         HTHook("CSProminentSubtitleDateView", @"layoutSubviews", 0, (IMP)hook_dateLayout, &orig_dateLayout);
         HTHook("CSAdjunctItemView", @"layoutSubviews", 0, (IMP)hook_adjunctLayout, &orig_adjunctLayout);
@@ -422,6 +440,7 @@ __attribute__((constructor)) static void HTInit(void) {
         notify_register_dispatch("com.htpn.tbaohtpn/reload", &token, dispatch_get_main_queue(), ^(int t) {
             [HTPrefs reload];
             [HTClock refresh];
+            if (sHintView) HTUpdateHint(sHintView);
             HTRefresh();
         });
         // Face ID vừa nhận ra bạn, hoặc máy vừa khóa: vẽ lại để hiện/ẩn nội dung.

@@ -131,7 +131,8 @@ static void HTSetBool(id object, NSString *setter, BOOL value) {
 @implementation HTLiquidView {
     UIView *_backdrop;
     CAGradientLayer *_tint, *_rim;
-    CAShapeLayer *_rimMask, *_glow;
+    CAShapeLayer *_rimMask;
+    NSArray<CAShapeLayer *> *_softGlow;
     CGFloat _corner;
     CGSize _builtSize;
 }
@@ -179,11 +180,17 @@ static void HTSetBool(id object, NSString *setter, BOOL value) {
 
         // Ánh sáng mờ dọc mép trong, rồi tới viền sáng ở góc trên trái và dưới phải.
         CGFloat rim = HTPrefs.liquidRim;
-        _glow = [CAShapeLayer layer];
-        _glow.fillColor = nil;
-        _glow.lineWidth = 9;
-        _glow.strokeColor = [UIColor colorWithWhite:1 alpha:0.09 * rim].CGColor;
-        [self.layer addSublayer:_glow];
+        // Chồng nhiều nét mỏng dần để ánh sáng tan vào trong, không thành một đường viền thứ hai.
+        NSMutableArray *glow = [NSMutableArray array];
+        for (int i = 1; i <= 8; i++) {
+            CAShapeLayer *layer = [CAShapeLayer layer];
+            layer.fillColor = nil;
+            layer.lineWidth = i * 2.5;
+            layer.strokeColor = [UIColor colorWithWhite:1 alpha:0.016 * rim].CGColor;
+            [self.layer addSublayer:layer];
+            [glow addObject:layer];
+        }
+        _softGlow = glow;
         _rim = [CAGradientLayer layer];
         _rim.colors = @[(id)[UIColor colorWithWhite:1 alpha:rim].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.18 * rim].CGColor,
                         (id)[UIColor colorWithWhite:1 alpha:0.18 * rim].CGColor, (id)[UIColor colorWithWhite:1 alpha:0.75 * rim].CGColor];
@@ -209,11 +216,14 @@ static void HTSetBool(id object, NSString *setter, BOOL value) {
     [CATransaction begin];
     [CATransaction setDisableActions:YES];
     _backdrop.frame = self.bounds;
-    _tint.frame = _glow.frame = _rim.frame = self.bounds;
+    _tint.frame = _rim.frame = self.bounds;
     _rimMask.frame = self.bounds;
     UIBezierPath *path = [UIBezierPath bezierPathWithRoundedRect:CGRectInset(self.bounds, 0.75, 0.75) cornerRadius:MAX(0, corner - 0.75)];
     _rimMask.path = path.CGPath;
-    _glow.path = path.CGPath;
+    for (CAShapeLayer *layer in _softGlow) {
+        layer.frame = self.bounds;
+        layer.path = path.CGPath;
+    }
     if (HTPrefs.liquidReal && HTPrefs.liquidBend > 0.5 && HTBackdropClass() && HTMeshUsable()) {
         @try {
             id mesh = HTMakeMesh(size, corner, HTPrefs.liquidBend);

@@ -961,7 +961,8 @@ static const CGFloat kDeleteWidth = 84;
     BOOL confirming = self.confirmingClearAll;
 
     BOOL feed = !group && !menu && !confirming && HTPrefs.feedMode != 0 && [HTStore shared].requestCount > 0;
-    self.headerView.hidden = !group && !menu && !confirming && !feed;
+    // Kiểu đồng hồ gọn bỏ luôn dòng "Tất cả" để thẻ lên cao hơn.
+    self.headerView.hidden = !group && !menu && !confirming && (!feed || HTPrefs.clockCompact);
     self.listClip.hidden = (!group && !feed) || menu || confirming;
     self.mainButton.hidden = feed;
     self.cancelButton.hidden = feed || (menu && !confirming);
@@ -1110,8 +1111,14 @@ static const CGFloat kDeleteWidth = 84;
     CGFloat iconsTop = self.topInset, iconsHeight = 0;
     if ([self swipeMode]) {
         // Một hàng: vừa màn hình thì cân giữa, dài hơn thì vuốt ngang.
-        CGFloat gap = 18, total = count > 0 ? count * size + (count - 1) * gap : 0;
-        CGFloat left = MAX(kSideMargin + 6, (width - total) / 2);
+        // Chỉ dư một chút thì khít lại cho vừa, khỏi để icon cuối sát mép.
+        CGFloat gap = 18, side = kSideMargin + 6;
+        if (count > 1) {
+            CGFloat tight = (width - 2 * side - count * size) / (count - 1);
+            if (tight < gap && tight >= 9) gap = tight;
+        }
+        CGFloat total = count > 0 ? count * size + (count - 1) * gap : 0;
+        CGFloat left = MAX(side, (width - total) / 2);
         for (NSInteger i = 0; i < count; i++) icons[i].frame = CGRectMake(left + i * (size + gap), 0, size, size);
         iconsHeight = count > 0 ? size : 0;
         CGFloat contentWidth = MAX(width, total + 2 * left);
@@ -1151,7 +1158,7 @@ static const CGFloat kDeleteWidth = 84;
     CGFloat contentHeight = [self.cardStack systemLayoutSizeFittingSize:CGSizeMake(cardsWidth, 0)
                                           withHorizontalFittingPriority:UILayoutPriorityRequired
                                                 verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
-    CGFloat cardsTop = headerTop + 40;
+    CGFloat cardsTop = headerTop + (self.headerView.hidden ? 0 : 40);
     CGFloat room = MAX(80, height - self.bottomInset - cardsTop);
     BOOL scrolls = contentHeight > room + 1;
     CGFloat cardsHeight = scrolls ? room : contentHeight;
@@ -1174,13 +1181,26 @@ static const CGFloat kDeleteWidth = 84;
     [self fadeRowsAtBottom];
 }
 
+// Nền kính: thẻ chạm đáy thì nép xuống dưới thẻ trên, nhỏ lại và mờ dần, không bị cắt ngang.
 - (void)fadeRowsAtBottom {
     BOOL active = [HTSkin glass] && self.scrollView.scrollEnabled;
     CGFloat visibleBottom = self.scrollView.contentOffset.y + self.scrollView.bounds.size.height;
+    NSInteger index = 0;
     for (UIView *row in self.cardStack.arrangedSubviews) {
-        CGFloat shown = visibleBottom - CGRectGetMinY(row.frame);
-        CGFloat alpha = active ? MIN(1, MAX(0, shown / MAX(1, MIN(row.frame.size.height, 70)))) : 1;
-        if (fabs(row.alpha - alpha) > 0.01 || (alpha == 1 && row.alpha != 1)) row.alpha = alpha;
+        CGFloat height = MAX(1, row.bounds.size.height), top = row.center.y - height / 2;
+        CGFloat shown = active ? MIN(1, MAX(0, (visibleBottom - top) / height)) : 1;
+        CGFloat alpha = MIN(1, MAX(0, (shown - 0.4) / 0.6));
+        CGAffineTransform transform = CGAffineTransformIdentity;
+        if (shown < 1) {
+            CGFloat scale = 0.92 + 0.08 * shown;
+            transform = CGAffineTransformMakeTranslation(0, -(1 - shown) * height + height * (1 - scale) / 2);
+            transform = CGAffineTransformScale(transform, scale, scale);
+        }
+        if (row.alpha != alpha) row.alpha = alpha;
+        if (!CGAffineTransformEqualToTransform(row.transform, transform)) row.transform = transform;
+        CGFloat depth = active ? -index : 0;        // thẻ dưới nằm sau thẻ trên
+        if (row.layer.zPosition != depth) row.layer.zPosition = depth;
+        index++;
     }
 }
 

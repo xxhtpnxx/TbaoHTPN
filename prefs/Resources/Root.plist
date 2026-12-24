@@ -36,6 +36,32 @@
 		</dict>
 		<dict>
 			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>Bố cục đồng hồ</string>
+			<key>key</key>
+			<string>clockLayout</string>
+			<key>default</key>
+			<integer>1</integer>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>Giữa màn hình</string>
+				<string>Gọn: giờ trái, ngày phải</string>
+			</array>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
 			<string>PSLinkCell</string>
 			<key>label</key>
 			<string>Font đồng hồ</string>
@@ -70,7 +96,57 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>Dời lên / xuống</string>
+			<string>Kiểu gọn: cách đỉnh màn hình</string>
+			<key>footerText</key>
+			<string>Hàng icon và thông báo tự chạy theo.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>clockTop</string>
+			<key>default</key>
+			<real>64.0</real>
+			<key>min</key>
+			<real>40.0</real>
+			<key>max</key>
+			<real>200.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Kiểu gọn: cỡ chữ ngày</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>dateSize</string>
+			<key>default</key>
+			<real>17.0</real>
+			<key>min</key>
+			<real>11.0</real>
+			<key>max</key>
+			<real>26.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Dời lên / xuống (kiểu giữa màn hình)</string>
 			<key>footerText</key>
 			<string>Ngày, giờ, âm lịch, hàng icon và thông báo cùng chạy theo.</string>
 		</dict>
@@ -207,6 +283,20 @@
 			<string>Hiện nút bàn phím</string>
 			<key>key</key>
 			<string>keypad</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Ẩn chữ "Vuốt lên để mở"</string>
+			<key>key</key>
+			<string>hideHint</string>
 			<key>default</key>
 			<true/>
 			<key>defaults</key>
@@ -1008,7 +1098,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>Vị trí hàng icon (tính từ đỉnh màn hình)</string>
+			<string>Vị trí hàng icon (kiểu giữa màn hình)</string>
 		</dict>
 		<dict>
 			<key>cell</key>

@@ -31,6 +31,10 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) NSString *clockFontName;
 @property (class, nonatomic, readonly) CGFloat clockScale;
 @property (class, nonatomic, readonly) CGFloat clockOffset;
+@property (class, nonatomic, readonly) BOOL clockCompact;       // giờ bên trái, ngày và âm lịch bên phải
+@property (class, nonatomic, readonly) CGFloat clockTop;        // kiểu gọn: mép trên chữ số cách đỉnh màn hình
+@property (class, nonatomic, readonly) CGFloat dateSize;
+@property (class, nonatomic, readonly) BOOL hideHint;           // ẩn chữ "Vuốt lên để mở"
 @property (class, nonatomic, readonly) NSInteger lunarMode;     // 0: tắt, 1: đầy đủ, 2: ngắn, 3: cùng dòng ngày dương
 @property (class, nonatomic, readonly) CGFloat lunarSize;
 @property (class, nonatomic, readonly) UIColor *lunarColor;
