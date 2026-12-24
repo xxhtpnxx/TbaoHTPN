@@ -38,7 +38,7 @@ static CGFloat sKeypadBottom = 68, sClockScale = 1, sClockOffset, sLunarSize = 1
 static NSString *sClockFontName, *sCardColor;
 static NSInteger sCardFill = 1;
 static BOOL sLiquidAll = NO, sLiquidReal = YES;
-static CGFloat sLiquidBend = 34, sLiquidBlur = 4, sLiquidDark = 0.22, sLiquidRim = 0.7;
+static CGFloat sLiquidBend = 34, sLiquidBlur = 4, sLiquidDark = 0.22, sLiquidRim = 0.7, sLiquidCorner = 26, sLiquidIconCorner = 0.22;
 static CGFloat sCardOpacity = 0.45;
 static BOOL sCardBorder = YES;
 static NSArray<NSString *> *sPins;
@@ -104,6 +104,8 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     sLiquidBend = [self value:@"liquidBend" fallback:34 min:0 max:60];
     sLiquidBlur = [self value:@"liquidBlur" fallback:4 min:0 max:16];
     sLiquidDark = [self value:@"liquidDark" fallback:22 min:0 max:80] / 100;
+    sLiquidCorner = [self value:@"liquidCorner" fallback:26 min:0 max:40];
+    sLiquidIconCorner = [self value:@"liquidIconCorner" fallback:22 min:0 max:50] / 100;
     sLiquidRim = [self value:@"liquidRim" fallback:70 min:0 max:100] / 100;
     sOTP = [([self number:@"otp"] ?: @YES) boolValue];
     sTopOffset = MIN(MAX([([self number:@"topOffset"] ?: @222) doubleValue], 120), 500);
@@ -176,8 +178,9 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (CGFloat)titleSize { return sTitleSize; }
 + (CGFloat)bodySize { return sBodySize; }
 + (CGFloat)cardIconScale { return sCardIconScale; }
-+ (CGFloat)iconCorner { return sIconCorner; }
-+ (CGFloat)cardCorner { return sCardCorner; }
+// Kính lỏng có độ bo riêng, tách khỏi các kiểu thẻ thường.
++ (CGFloat)iconCorner { return self.liquid ? sLiquidIconCorner : sIconCorner; }
++ (CGFloat)cardCorner { return self.liquid ? sLiquidCorner : sCardCorner; }
 + (NSInteger)cardFill { return sCardFill; }
 + (CGFloat)cardOpacity { return sCardOpacity; }
 + (BOOL)cardBorder { return sCardBorder; }

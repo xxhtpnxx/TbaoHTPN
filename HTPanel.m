@@ -72,7 +72,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         CGFloat brightness = HTBrightness(age);
 
         HTSkin *skin = [HTSkin skinFor:group.color brightness:brightness];
-        self.layer.cornerRadius = HTPrefs.style == HTCardStyleLiquid ? 20 : MIN(HTPrefs.cardCorner, 20);
+        self.layer.cornerRadius = MIN(HTPrefs.cardCorner, 20);
         self.layer.cornerCurve = kCACornerCurveContinuous;
         [skin applyTo:self];
 
@@ -147,7 +147,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
             [self addSubview:frame];
         }
         HTSkin *skin = [HTSkin skinFor:group.color brightness:brightness];
-        frame.layer.cornerRadius = style == HTCardStyleLiquid ? MAX(HTPrefs.cardCorner, 24) : HTPrefs.cardCorner;
+        frame.layer.cornerRadius = HTPrefs.cardCorner;
         frame.layer.cornerCurve = kCACornerCurveContinuous;
         if (style == HTCardStyleBubble) {
             frame.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMaxXMaxYCorner;

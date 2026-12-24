@@ -556,6 +556,54 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>Kính lỏng: bo góc khung (0 = vuông)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>liquidCorner</string>
+			<key>default</key>
+			<real>26.0</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>max</key>
+			<real>40.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Kính lỏng: bo góc icon (0 = vuông, 50 = tròn)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>liquidIconCorner</string>
+			<key>default</key>
+			<real>22.0</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>max</key>
+			<real>50.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>Kính lỏng: độ khúc xạ</string>
 		</dict>
 		<dict>
@@ -821,6 +869,8 @@
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>Bo góc icon trong khung (0 = vuông)</string>
+			<key>footerText</key>
+			<string>Dùng cho các kiểu thẻ khi không bật kính lỏng.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -845,6 +895,8 @@
 			<string>PSGroupCell</string>
 			<key>label</key>
 			<string>Bo góc khung (0 = vuông)</string>
+			<key>footerText</key>
+			<string>Dùng cho các kiểu thẻ khi không bật kính lỏng.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
