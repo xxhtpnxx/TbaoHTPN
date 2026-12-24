@@ -149,9 +149,6 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         HTSkin *skin = [HTSkin skinFor:group.color brightness:brightness];
         frame.layer.cornerRadius = HTPrefs.cardCorner;
         frame.layer.cornerCurve = kCACornerCurveContinuous;
-        if (style == HTCardStyleBubble) {
-            frame.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMaxXMaxYCorner;
-        }
         [skin applyTo:frame];
 
         // Icon nằm cạnh tiêu đề (gọn) hoặc đứng riêng bên trái.
@@ -369,7 +366,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
     if (style == HTCardStyleBubble) {
         [NSLayoutConstraint activateConstraints:@[
             [icon.leadingAnchor constraintEqualToAnchor:self.leadingAnchor],
-            [icon.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
+            [icon.centerYAnchor constraintEqualToAnchor:self.centerYAnchor],
             [frame.leadingAnchor constraintEqualToAnchor:icon.trailingAnchor constant:8],
             [frame.topAnchor constraintEqualToAnchor:self.topAnchor],
             [frame.bottomAnchor constraintEqualToAnchor:self.bottomAnchor],
@@ -937,14 +934,14 @@ static const CGFloat kDeleteWidth = 84;
     badge.clipsToBounds = YES;
     if (count > 0) [button addSubview:badge];
 
-    if (group.pinned) {
+    if (group.pinned && HTPrefs.showPin) {
         UIImageView *pin = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"pin.fill"
-            withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:8 weight:UIImageSymbolWeightBold]]];
+            withConfiguration:[UIImageSymbolConfiguration configurationWithPointSize:6 weight:UIImageSymbolWeightBold]]];
         pin.contentMode = UIViewContentModeCenter;
         pin.tintColor = [UIColor colorWithRed:0.25 green:0.14 blue:0.01 alpha:1];
         pin.backgroundColor = [UIColor colorWithRed:0.98 green:0.78 blue:0.46 alpha:1];
-        pin.frame = CGRectMake(-5, size - 11, 16, 16);
-        pin.layer.cornerRadius = 8;
+        pin.frame = CGRectMake(-3, size - 9, 12, 12);
+        pin.layer.cornerRadius = 6;
         pin.clipsToBounds = YES;
         [button addSubview:pin];
     }
@@ -1108,14 +1105,14 @@ static const CGFloat kDeleteWidth = 84;
     CGFloat size = [self iconSize];
     NSArray<UIView *> *icons = self.iconsView.subviews;
     NSInteger count = icons.count;
-    CGFloat iconsTop = self.topInset, iconsHeight = 0;
+    CGFloat iconsHeight = 0;
     if ([self swipeMode]) {
         // Một hàng: vừa màn hình thì cân giữa, dài hơn thì vuốt ngang.
         // Chỉ dư một chút thì khít lại cho vừa, khỏi để icon cuối sát mép.
         CGFloat gap = 18, side = kSideMargin + 6;
         if (count > 1) {
             CGFloat tight = (width - 2 * side - count * size) / (count - 1);
-            if (tight < gap && tight >= 9) gap = tight;
+            if (tight < gap) gap = MAX(14, tight);      // vẫn dư thì để icon cuối ló ra, vuốt ngang để xem
         }
         CGFloat total = count > 0 ? count * size + (count - 1) * gap : 0;
         CGFloat left = MAX(side, (width - total) / 2);
@@ -1137,6 +1134,25 @@ static const CGFloat kDeleteWidth = 84;
         self.iconsView.contentSize = CGSizeMake(width, iconsHeight);
         self.iconsView.scrollEnabled = NO;
     }
+
+    // Tự giãn: còn dư chỗ thì chia vào các khe, nhiều tin thì khít lại. slack = 0 đến 1.
+    CGFloat cardsWidth = width - 2 * kSideMargin, contentHeight = 0, slack = 0;
+    NSInteger rowGaps = MAX(0, (NSInteger)self.cardStack.arrangedSubviews.count - 1);
+    if (!self.listClip.hidden) {
+        // Đo với khe hiện có rồi trừ ra, để không phải đổi khe qua lại mỗi lần tính bố cục.
+        contentHeight = [self.cardStack systemLayoutSizeFittingSize:CGSizeMake(cardsWidth, 0)
+                                      withHorizontalFittingPriority:UILayoutPriorityRequired
+                                            verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height
+            - rowGaps * (self.cardStack.spacing - HTPrefs.cardGap);
+        if (HTPrefs.autoSpace) {
+            CGFloat used = self.topInset + iconsHeight + 14 + (self.headerView.hidden ? 0 : 40) + contentHeight;
+            slack = MIN(1, MAX(0, (height - self.bottomInset - used) / (10 + 12 + rowGaps * 7.0)));
+        }
+        CGFloat spacing = HTPrefs.cardGap + 7 * slack;
+        if (fabs(self.cardStack.spacing - spacing) > 0.1) self.cardStack.spacing = spacing;
+        contentHeight += rowGaps * (self.cardStack.spacing - HTPrefs.cardGap);
+    } else if (HTPrefs.autoSpace) slack = 1;
+    CGFloat iconsTop = self.topInset + 10 * slack;
     self.iconsView.frame = CGRectMake(0, iconsTop, width, iconsHeight);
     CGFloat maxOffset = MAX(0, self.iconsView.contentSize.width - width);
     if (!self.iconsView.isDragging && !self.iconsView.isDecelerating && self.iconsView.contentOffset.x > maxOffset) {
@@ -1145,8 +1161,7 @@ static const CGFloat kDeleteWidth = 84;
 
     self.keypadButton.center = CGPointMake(width / 2, height - HTPrefs.keypadBottom);
 
-    CGFloat cardsWidth = width - 2 * kSideMargin;
-    CGFloat headerTop = iconsTop + iconsHeight + 14;
+    CGFloat headerTop = iconsTop + iconsHeight + 14 + 12 * slack;
     CGFloat mainWidth = self.mainButton.hidden ? 0 : 80, cancelWidth = self.cancelButton.hidden ? 0 : 64;     // gồm cả khoảng hở 8pt
     self.headerView.frame = CGRectMake(kSideMargin, headerTop, cardsWidth, self.actionBar.hidden ? 32 : 76);
     self.mainButton.frame = CGRectMake(cardsWidth - mainWidth, 0, mainWidth, 32);
@@ -1155,9 +1170,6 @@ static const CGFloat kDeleteWidth = 84;
     self.actionBar.frame = CGRectMake(0, 42, cardsWidth, 34);
 
     if (self.listClip.hidden) return;
-    CGFloat contentHeight = [self.cardStack systemLayoutSizeFittingSize:CGSizeMake(cardsWidth, 0)
-                                          withHorizontalFittingPriority:UILayoutPriorityRequired
-                                                verticalFittingPriority:UILayoutPriorityFittingSizeLevel].height;
     CGFloat cardsTop = headerTop + (self.headerView.hidden ? 0 : 40);
     CGFloat room = MAX(80, height - self.bottomInset - cardsTop);
     BOOL scrolls = contentHeight > room + 1;

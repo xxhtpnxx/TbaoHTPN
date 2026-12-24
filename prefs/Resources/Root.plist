@@ -146,6 +146,90 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>Kính lỏng cho đồng hồ</string>
+			<key>footerText</key>
+			<string>Dùng với bố cục gọn. Khúc xạ, độ mờ, viền sáng dùng chung với phần Kính lỏng của thẻ.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>Kính sau đồng hồ</string>
+			<key>key</key>
+			<string>clockGlass</string>
+			<key>default</key>
+			<integer>0</integer>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>Tắt</string>
+				<string>Một tấm kính</string>
+				<string>Hai viên kính</string>
+			</array>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Kính đồng hồ: bo góc</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>clockGlassCorner</string>
+			<key>default</key>
+			<real>26.0</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>max</key>
+			<real>40.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Kính đồng hồ: độ tối (%)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>clockGlassDark</string>
+			<key>default</key>
+			<real>15.0</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>max</key>
+			<real>80.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>Dời lên / xuống (kiểu giữa màn hình)</string>
 			<key>footerText</key>
 			<string>Ngày, giờ, âm lịch, hàng icon và thông báo cùng chạy theo.</string>
@@ -545,6 +629,20 @@
 		<dict>
 			<key>cell</key>
 			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Tự giãn khi ít tin</string>
+			<key>key</key>
+			<string>autoSpace</string>
+			<key>default</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
 			<key>key</key>
 			<string>fullWidth</string>
 			<key>default</key>
@@ -774,11 +872,35 @@
 			<key>key</key>
 			<string>liquidRim</string>
 			<key>default</key>
-			<real>70.0</real>
+			<real>45.0</real>
 			<key>min</key>
 			<real>0.0</real>
 			<key>max</key>
 			<real>100.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Khoảng cách giữa các thẻ</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>cardGap</string>
+			<key>default</key>
+			<real>10.0</real>
+			<key>min</key>
+			<real>4.0</real>
+			<key>max</key>
+			<real>24.0</real>
 			<key>showValue</key>
 			<true/>
 			<key>defaults</key>
@@ -1065,6 +1187,20 @@
 			<string>dimPins</string>
 			<key>default</key>
 			<false/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Hiện dấu ghim trên icon</string>
+			<key>key</key>
+			<string>showPin</string>
+			<key>default</key>
+			<true/>
 			<key>defaults</key>
 			<string>com.htpn.tbaohtpn</string>
 			<key>PostNotification</key>

@@ -2,6 +2,8 @@
 #import "HTStore.h"
 #import "HTLunar.h"
 #import "HTFont.h"
+#import "HTLiquid.h"
+#import <CoreText/CoreText.h>
 #import <objc/runtime.h>
 
 static char kBaseFontKey, kOurFontKey, kBaseHeightKey, kSuffixKey;
@@ -9,8 +11,10 @@ static __weak UIView *sTimeView, *sSubtitleView;
 static __weak UILabel *sLunarLabel, *sDateLabel;
 static CGFloat sExtra, sCompactBottom;         // sCompactBottom = 0: chưa xếp được kiểu gọn
 static char kDateHiddenKey;
+static NSArray<UIView *> *sGlassViews;
+static NSString *sGlassKey;
 
-static const CGFloat kCompactMargin = 18, kCompactGap = 14;
+static const CGFloat kCompactMargin = 18, kCompactGap = 14, kGlassPad = 9;
 static void (^sOnChange)(void);
 
 @implementation HTClock
@@ -40,6 +44,38 @@ static void (^sOnChange)(void);
     Class wanted = objc_getClass("CSCoverSheetView");
     for (UIView *next = view; next && wanted; next = next.superview) if ([next isKindOfClass:wanted]) return next;
     return view.superview;
+}
+
+// Mép trên và dưới thật của chữ số so với đường chân chữ. Font có viền, bóng đổ thường thò ra ngoài số đo khai báo.
++ (void)measure:(UIFont *)font top:(CGFloat *)top bottom:(CGFloat *)bottom {
+    NSAttributedString *text = [[NSAttributedString alloc] initWithString:@"0123456789" attributes:@{NSFontAttributeName: font}];
+    CTLineRef line = CTLineCreateWithAttributedString((__bridge CFAttributedStringRef)text);
+    CGRect box = line ? CTLineGetBoundsWithOptions(line, kCTLineBoundsUseGlyphPathBounds) : CGRectNull;
+    if (line) CFRelease(line);
+    BOOL sane = !CGRectIsNull(box) && box.size.height > font.pointSize * 0.3 && box.size.height < font.pointSize * 2;
+    *top = sane ? CGRectGetMaxY(box) : font.capHeight;
+    *bottom = sane ? CGRectGetMinY(box) : 0;
+}
+
+// Kính lỏng sau lưng đồng hồ: một tấm chung, hoặc hai viên cho giờ và ngày. Chỉ dựng lại khi có thay đổi.
++ (void)placeGlassIn:(UIView *)container frames:(NSArray<NSValue *> *)frames {
+    NSMutableString *key = [NSMutableString stringWithFormat:@"%p|%d|%f|%f|%f|%f|%f", container, HTPrefs.liquidReal, HTPrefs.liquidBend,
+        HTPrefs.liquidBlur, HTPrefs.liquidRim, HTPrefs.clockGlassCorner, HTPrefs.clockGlassDark];
+    for (NSValue *value in frames) [key appendString:NSStringFromCGRect(value.CGRectValue)];
+    BOOL alive = YES;
+    for (UIView *view in sGlassViews) alive &= view.superview == container;
+    if (alive && sGlassViews.count == frames.count && [key isEqualToString:sGlassKey]) return;
+    for (UIView *view in sGlassViews) [view removeFromSuperview];
+    NSMutableArray *views = [NSMutableArray array];
+    for (NSValue *value in frames) {
+        HTLiquidView *glass = [[HTLiquidView alloc] initWithColors:@[[UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:1]]
+                                                             alpha:HTPrefs.clockGlassDark corner:HTPrefs.clockGlassCorner];
+        glass.frame = value.CGRectValue;
+        [container insertSubview:glass atIndex:0];
+        [views addObject:glass];
+    }
+    sGlassViews = views;
+    sGlassKey = key;
 }
 
 + (NSString *)dateText {
@@ -120,19 +156,21 @@ static void (^sOnChange)(void);
     CGFloat digitTop = baseTop + base.ascender - base.capHeight;
     CGFloat baseBottom = baseTop + base.ascender;
     CGFloat bottom = baseBottom;
+    CGFloat glyphTop = font.capHeight, glyphBottom = 0;
+    if (compact) [self measure:font top:&glyphTop bottom:&glyphBottom];
     if (custom) {
         objc_setAssociatedObject(label, &kOurFontKey, font, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         if (![label.font isEqual:font]) label.font = font;
         CGSize fit = [label.text sizeWithAttributes:@{NSFontAttributeName: font}];
         CGFloat width = ceil(fit.width) + 8, height = ceil(MAX(fit.height, font.lineHeight));
-        CGFloat top = digitTop - (font.ascender - font.capHeight);
+        CGFloat top = digitTop - (font.ascender - glyphTop);
         CGFloat left = (timeView.bounds.size.width - width) / 2;
         if (compact) left = kCompactMargin - 4 - inContainer.x - [self originOf:container in:[self coverViewAbove:container]].x;
         CGRect frame = CGRectMake(left, top, width, height);
         if ([label respondsToSelector:@selector(setTextAlignment:)]) label.textAlignment = NSTextAlignmentCenter;
         if (fabs(frame.origin.x - label.frame.origin.x) + fabs(frame.origin.y - label.frame.origin.y)
             + fabs(frame.size.width - label.frame.size.width) + fabs(frame.size.height - label.frame.size.height) > 1) label.frame = frame;
-        bottom = digitTop + font.capHeight;
+        bottom = digitTop + glyphTop - glyphBottom;
     } else if (ours) {
         objc_setAssociatedObject(label, &kOurFontKey, nil, OBJC_ASSOCIATION_RETAIN_NONATOMIC);
         label.font = base;
@@ -146,7 +184,7 @@ static void (^sOnChange)(void);
         static CGFloat containerTop = 0;
         CGFloat now = [self originOf:container in:[self coverViewAbove:container]].y;
         if (now >= -1 && now <= 160 && container.layer.animationKeys.count == 0) containerTop = now;
-        offset = HTPrefs.clockTop - (containerTop + inContainer.y + digitTop);
+        offset = HTPrefs.clockTop + (HTPrefs.clockGlass ? kGlassPad : 0) - (containerTop + inContainer.y + digitTop);
     }
     CATransform3D transform = CATransform3DMakeTranslation(0, offset, 0);
     if (!CATransform3DEqualToTransform(container.layer.sublayerTransform, transform)) {
@@ -160,7 +198,26 @@ static void (^sOnChange)(void);
         CGFloat clockRight = kCompactMargin - 4 + label.bounds.size.width;
         CGFloat height = [self placeCompactIn:container left:clockRight + kCompactGap - 4 width:dateWidth
                                        middle:inContainer.y + (digitTop + bottom) / 2];
-        CGFloat blockBottom = HTPrefs.clockTop + (bottom - digitTop) / 2 + MAX(bottom - digitTop, height) / 2;
+        CGFloat blockHeight = MAX(bottom - digitTop, height), blockMiddle = inContainer.y + (digitTop + bottom) / 2;
+        CGFloat pad = HTPrefs.clockGlass ? kGlassPad : 0;
+        CGFloat blockBottom = HTPrefs.clockTop + pad + (bottom - digitTop) / 2 + blockHeight / 2 + pad;
+        NSMutableArray<NSValue *> *frames = [NSMutableArray array];
+        if (HTPrefs.clockGlass) {
+            CGFloat shift = [self originOf:container in:[self coverViewAbove:container]].x;
+            CGFloat edge = 8 - shift, width = container.bounds.size.width + 2 * shift - 16;
+            CGRect whole = CGRectMake(edge, blockMiddle - blockHeight / 2 - pad, width, blockHeight + 2 * pad);
+            if (HTPrefs.clockGlass == 1) [frames addObject:@(whole)];
+            else {
+                CGFloat split = clockRight + kCompactGap / 2 - 2 - 8;       // giữa giờ và ngày
+                CGRect left, right;
+                CGRectDivide(whole, &left, &right, split, CGRectMinXEdge);
+                left.size.width -= 2.5;
+                right.origin.x += 2.5; right.size.width -= 2.5;
+                [frames addObject:@(left)];
+                [frames addObject:@(right)];
+            }
+        }
+        [self placeGlassIn:container frames:frames];
         if (fabs(blockBottom - sCompactBottom) > 0.5) {
             sCompactBottom = blockBottom;
             if (sOnChange) sOnChange();
@@ -168,6 +225,7 @@ static void (^sOnChange)(void);
         return;
     }
     [sDateLabel removeFromSuperview];
+    [self placeGlassIn:container frames:@[]];
     if (sCompactBottom > 0) {
         sCompactBottom = 0;
         if (sOnChange) sOnChange();

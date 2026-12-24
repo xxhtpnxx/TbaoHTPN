@@ -35,11 +35,14 @@ static UIColor *sTitleColor, *sLunarColor;
 static NSInteger sFeedMode = 2, sFeedLimit = 20, sClockFont, sLunarMode = 1;
 static BOOL sKeypad = YES, sAlwaysPins = YES, sDimPins = NO;
 static CGFloat sKeypadBottom = 68, sClockScale = 1, sClockOffset, sLunarSize = 17, sClockTop = 64, sDateSize = 17;
+static NSInteger sClockGlass = 0;
+static CGFloat sClockGlassCorner = 26, sClockGlassDark = 0.15, sCardGap = 10;
+static BOOL sAutoSpace = YES, sShowPin = YES;
 static BOOL sClockCompact = YES, sHideHint = YES;
 static NSString *sClockFontName, *sCardColor;
 static NSInteger sCardFill = 1;
 static BOOL sLiquidAll = NO, sLiquidReal = YES;
-static CGFloat sLiquidBend = 34, sLiquidBlur = 4, sLiquidDark = 0.22, sLiquidRim = 0.7, sLiquidCorner = 26, sLiquidIconCorner = 0.22;
+static CGFloat sLiquidBend = 34, sLiquidBlur = 4, sLiquidDark = 0.22, sLiquidRim = 0.45, sLiquidCorner = 26, sLiquidIconCorner = 0.22;
 static CGFloat sCardOpacity = 0.45;
 static BOOL sCardBorder = YES;
 static NSArray<NSString *> *sPins;
@@ -87,6 +90,12 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     sClockScale = [self value:@"clockPercent" fallback:100 min:50 max:150] / 100;
     sClockOffset = [self value:@"clockOffset" fallback:0 min:-40 max:300];
     sClockCompact = lround([self value:@"clockLayout" fallback:1 min:0 max:1]) == 1;
+    sClockGlass = lround([self value:@"clockGlass" fallback:0 min:0 max:2]);
+    sClockGlassCorner = [self value:@"clockGlassCorner" fallback:26 min:0 max:40];
+    sClockGlassDark = [self value:@"clockGlassDark" fallback:15 min:0 max:80] / 100;
+    sAutoSpace = [([self number:@"autoSpace"] ?: @YES) boolValue];
+    sCardGap = [self value:@"cardGap" fallback:10 min:4 max:24];
+    sShowPin = [([self number:@"showPin"] ?: @YES) boolValue];
     sClockTop = [self value:@"clockTop" fallback:64 min:40 max:200];
     sDateSize = [self value:@"dateSize" fallback:17 min:11 max:26];
     sHideHint = [([self number:@"hideHint"] ?: @YES) boolValue];
@@ -111,7 +120,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     sLiquidDark = [self value:@"liquidDark" fallback:22 min:0 max:80] / 100;
     sLiquidCorner = [self value:@"liquidCorner" fallback:26 min:0 max:40];
     sLiquidIconCorner = [self value:@"liquidIconCorner" fallback:22 min:0 max:50] / 100;
-    sLiquidRim = [self value:@"liquidRim" fallback:70 min:0 max:100] / 100;
+    sLiquidRim = [self value:@"liquidRim" fallback:45 min:0 max:100] / 100;
     sOTP = [([self number:@"otp"] ?: @YES) boolValue];
     sTopOffset = MIN(MAX([([self number:@"topOffset"] ?: @222) doubleValue], 120), 500);
 }
@@ -132,6 +141,12 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (CGFloat)clockOffset { return sClockOffset; }
 + (BOOL)clockCompact { return sClockCompact; }
 + (CGFloat)clockTop { return sClockTop; }
++ (NSInteger)clockGlass { return sClockGlass; }
++ (CGFloat)clockGlassCorner { return sClockGlassCorner; }
++ (CGFloat)clockGlassDark { return sClockGlassDark; }
++ (BOOL)autoSpace { return sAutoSpace; }
++ (CGFloat)cardGap { return sCardGap; }
++ (BOOL)showPin { return sShowPin; }
 + (CGFloat)dateSize { return sDateSize; }
 + (BOOL)hideHint { return sHideHint; }
 + (NSInteger)lunarMode { return sLunarMode; }
