@@ -1,6 +1,7 @@
 #import "HTSkin.h"
 #import "HTStore.h"
 #import "HTColor.h"
+#import "HTLiquid.h"
 
 @interface HTGradientView : UIView
 @end
@@ -14,7 +15,7 @@
     CGFloat _brightness, _alpha;
 }
 
-+ (BOOL)glass { return HTPrefs.cardFill != 0; }
++ (BOOL)glass { return HTPrefs.liquid || HTPrefs.cardFill != 0; }
 
 + (instancetype)skinFor:(UIColor *)appColor brightness:(CGFloat)brightness {
     HTSkin *skin = [HTSkin new];
@@ -26,7 +27,7 @@
     _appColor = appColor;
     _brightness = brightness;
     NSInteger fill = HTPrefs.cardFill;
-    BOOL light = fill == 2;
+    BOOL liquid = HTPrefs.liquid, light = !liquid && fill == 2;
     UIColor *base = light ? [UIColor colorWithRed:0.94 green:0.94 blue:0.96 alpha:1] : [UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:1];
 
     NSString *choice = HTPrefs.cardColor;
@@ -37,9 +38,9 @@
     }
 
     // Kính sáng cần dày hơn một chút thì chữ đen mới đọc được trên hình nền tối.
-    _alpha = fill == 0 ? 0.94 : light ? MIN(0.95, HTPrefs.cardOpacity + 0.25) : HTPrefs.cardOpacity;
+    _alpha = liquid ? HTPrefs.liquidDark : fill == 0 ? 0.94 : light ? MIN(0.95, HTPrefs.cardOpacity + 0.25) : HTPrefs.cardOpacity;
     UIColor *middle = HTBlend(_colors.firstObject, _colors.lastObject, 0.5);
-    UIColor *behind = light ? [UIColor colorWithWhite:0.8 alpha:1] : [UIColor colorWithWhite:0.16 alpha:1];
+    UIColor *behind = [UIColor colorWithWhite:light ? 0.8 : liquid ? 0.3 : 0.16 alpha:1];
     _average = HTBlend(behind, middle, _alpha);
     UIColor *dark = [UIColor colorWithRed:0.08 green:0.08 blue:0.1 alpha:1];
     _ink = HTContrast(UIColor.whiteColor, _average) >= 3.6 || HTContrast(UIColor.whiteColor, _average) >= HTContrast(dark, _average)
@@ -58,6 +59,21 @@
 - (void)applyTo:(UIView *)frame {
     frame.backgroundColor = UIColor.clearColor;
     frame.clipsToBounds = YES;
+    if (HTPrefs.liquid) {
+        HTLiquidView *glass = [[HTLiquidView alloc] initWithColors:_colors alpha:_alpha corner:frame.layer.cornerRadius];
+        glass.layer.maskedCorners = frame.layer.maskedCorners;
+        glass.translatesAutoresizingMaskIntoConstraints = NO;
+        [frame insertSubview:glass atIndex:0];
+        [NSLayoutConstraint activateConstraints:@[
+            [glass.topAnchor constraintEqualToAnchor:frame.topAnchor], [glass.bottomAnchor constraintEqualToAnchor:frame.bottomAnchor],
+            [glass.leadingAnchor constraintEqualToAnchor:frame.leadingAnchor], [glass.trailingAnchor constraintEqualToAnchor:frame.trailingAnchor],
+        ]];
+        // Kiểu Kính lỏng chỉ có viền sáng của kính; các kiểu khác vẫn giữ viền màu app nếu đang bật.
+        BOOL colored = HTPrefs.cardBorder && HTPrefs.style != HTCardStyleLiquid;
+        frame.layer.borderWidth = colored ? 1.5 : 0;
+        frame.layer.borderColor = [_appColor colorWithAlphaComponent:MAX(0.3, _brightness)].CGColor;
+        return;
+    }
     NSMutableArray<UIView *> *layers = [NSMutableArray array];
     if (HTPrefs.cardFill != 0) {
         UIBlurEffectStyle style = HTPrefs.cardFill == 2 ? UIBlurEffectStyleSystemUltraThinMaterialLight : UIBlurEffectStyleSystemUltraThinMaterialDark;

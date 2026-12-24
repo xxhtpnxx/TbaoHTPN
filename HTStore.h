@@ -44,6 +44,12 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) NSInteger cardFill;      // 0: đặc, 1: kính tối, 2: kính sáng
 @property (class, nonatomic, readonly) CGFloat cardOpacity;     // 0.1 - 0.9
 @property (class, nonatomic, readonly) BOOL cardBorder;
+@property (class, nonatomic, readonly) BOOL liquid;             // đang dùng kính lỏng (kiểu Kính lỏng hoặc bật cho mọi kiểu)
+@property (class, nonatomic, readonly) BOOL liquidReal;         // bẻ cong hình nền ở mép
+@property (class, nonatomic, readonly) CGFloat liquidBend;
+@property (class, nonatomic, readonly) CGFloat liquidBlur;
+@property (class, nonatomic, readonly) CGFloat liquidDark;      // 0 - 0.8
+@property (class, nonatomic, readonly) CGFloat liquidRim;       // 0 - 1
 @property (class, nonatomic, readonly) NSString *cardColor;     // xem HTColor.h
 @property (class, nonatomic, readonly) NSInteger style;         // HTCardStyle
 @property (class, nonatomic, readonly) CGFloat topOffset;       // vị trí hàng icon, tính từ đỉnh màn hình
@@ -58,6 +64,7 @@ typedef NS_ENUM(NSInteger, HTCardStyle) {
     HTCardStyleTint,        // nhuộm màu cả thẻ
     HTCardStyleColumn,      // cột icon liền khối
     HTCardStyleBubble,      // bong bóng chat
+    HTCardStyleLiquid,      // kính lỏng, bố cục giống iOS
 };
 
 #pragma mark - Dữ liệu

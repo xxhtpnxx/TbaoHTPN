@@ -1,6 +1,7 @@
 #import "HTPanel.h"
 #import "HTStore.h"
 #import "HTSkin.h"
+#import "HTLiquid.h"
 
 static const CGFloat kFullIcon = 60;            // cỡ icon gốc trên màn hình chính
 static const CGFloat kSideMargin = 16;
@@ -71,7 +72,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         CGFloat brightness = HTBrightness(age);
 
         HTSkin *skin = [HTSkin skinFor:group.color brightness:brightness];
-        self.layer.cornerRadius = MIN(HTPrefs.cardCorner, 20);
+        self.layer.cornerRadius = HTPrefs.style == HTCardStyleLiquid ? 20 : MIN(HTPrefs.cardCorner, 20);
         self.layer.cornerCurve = kCACornerCurveContinuous;
         [skin applyTo:self];
 
@@ -82,7 +83,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         icon.layer.cornerCurve = kCACornerCurveContinuous;
         icon.clipsToBounds = YES;
 
-        UIColor *titleColor = HTPrefs.titleColor ?: HTPrefs.style == HTCardStyleTint ? skin.ink : skin.accent;
+        UIColor *titleColor = HTPrefs.titleColor ?: (HTPrefs.style == HTCardStyleTint || HTPrefs.style == HTCardStyleLiquid) ? skin.ink : skin.accent;
         CGFloat size = HTPrefs.bodySize;
         NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:title attributes:@{
             NSFontAttributeName: [UIFont systemFontOfSize:size weight:UIFontWeightHeavy], NSForegroundColorAttributeName: titleColor}];
@@ -146,12 +147,12 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
             [self addSubview:frame];
         }
         HTSkin *skin = [HTSkin skinFor:group.color brightness:brightness];
-        frame.layer.cornerRadius = HTPrefs.cardCorner;
+        frame.layer.cornerRadius = style == HTCardStyleLiquid ? MAX(HTPrefs.cardCorner, 24) : HTPrefs.cardCorner;
         frame.layer.cornerCurve = kCACornerCurveContinuous;
-        [skin applyTo:frame];
         if (style == HTCardStyleBubble) {
             frame.layer.maskedCorners = kCALayerMinXMinYCorner | kCALayerMaxXMinYCorner | kCALayerMaxXMaxYCorner;
         }
+        [skin applyTo:frame];
 
         // Icon nằm cạnh tiêu đề (gọn) hoặc đứng riêng bên trái.
         BOOL inlineIcon = HTPrefs.fullWidth && (style == HTCardStyleLine || style == HTCardStyleTint);
@@ -167,7 +168,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
 
         // Dải tiêu đề luôn là màu tối nên chữ trên đó luôn trắng, dù nền thẻ sáng.
         UIColor *headInk = style == HTCardStyleBand ? UIColor.whiteColor : skin.ink;
-        UIColor *titleColor = HTPrefs.titleColor ?: (style == HTCardStyleBand || style == HTCardStyleTint) ? headInk : skin.accent;
+        UIColor *titleColor = HTPrefs.titleColor ?: (style == HTCardStyleBand || style == HTCardStyleTint || style == HTCardStyleLiquid) ? headInk : skin.accent;
         UILabel *titleLabel = [HTCard label:title ?: group.name font:[UIFont systemFontOfSize:HTPrefs.titleSize weight:UIFontWeightHeavy] color:titleColor];
         UILabel *timeLabel = [HTCard label:[HTCard timeText:date] font:[UIFont systemFontOfSize:12]
                                      color:[headInk colorWithAlphaComponent:0.8]];
@@ -389,6 +390,10 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
     label.text = text;
     label.font = font;
     label.textColor = color;
+    if (HTPrefs.liquid) {       // kính gần như trong suốt: thêm bóng mảnh để chữ không chìm
+        label.shadowColor = [UIColor colorWithWhite:0 alpha:0.35];
+        label.shadowOffset = CGSizeMake(0, 0.5);
+    }
     return label;
 }
 
@@ -580,6 +585,7 @@ static const CGFloat kDeleteWidth = 84;
 @interface HTPanel ()
 @property (nonatomic, strong) UIButton *keypadButton;
 @property (nonatomic, strong) UIImageView *keypadIcon;
+@property (nonatomic, strong) UIView *keypadGlass;      // nền kính mờ thường
 @property (nonatomic, strong) NSMutableSet<NSString *> *openedLines;    // dòng gọn đã bấm để mở thành thẻ
 @property (nonatomic, copy) NSArray<HTGroup *> *groups;
 @property (nonatomic, copy) NSString *openSection;
@@ -678,6 +684,7 @@ static const CGFloat kDeleteWidth = 84;
     glass.layer.borderColor = [UIColor colorWithWhite:1 alpha:0.35].CGColor;
     glass.clipsToBounds = YES;
     [button addSubview:glass];
+    _keypadGlass = glass;
     _keypadIcon = [[UIImageView alloc] initWithFrame:button.bounds];
     _keypadIcon.contentMode = UIViewContentModeCenter;
     _keypadIcon.tintColor = UIColor.whiteColor;
@@ -691,7 +698,25 @@ static const CGFloat kDeleteWidth = 84;
 }
 
 // Còn khóa: hình bàn phím số. Đã nhận Face ID: hình ổ khóa mở.
+// Thay nền nút bằng mảnh kính lỏng, hoặc gỡ ra khi tắt. Trả về YES nếu đang dùng kính lỏng.
++ (BOOL)dress:(UIButton *)button corner:(CGFloat)corner color:(UIColor *)color alpha:(CGFloat)alpha {
+    for (UIView *view in button.subviews.copy) if ([view isKindOfClass:HTLiquidView.class]) [view removeFromSuperview];
+    if (!HTPrefs.liquid) return NO;
+    HTLiquidView *glass = [[HTLiquidView alloc] initWithColors:@[color] alpha:alpha corner:corner];
+    glass.frame = button.bounds;
+    glass.autoresizingMask = UIViewAutoresizingFlexibleWidth | UIViewAutoresizingFlexibleHeight;
+    [button insertSubview:glass atIndex:0];
+    return YES;
+}
+
++ (void)paint:(UIButton *)button danger:(BOOL)danger {
+    UIColor *color = danger ? UIColor.systemRedColor : [UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:1];
+    BOOL liquid = [self dress:button corner:16 color:color alpha:danger ? 0.7 : HTPrefs.liquidDark];
+    button.backgroundColor = liquid ? UIColor.clearColor : danger ? UIColor.systemRedColor : HTCardBase();
+}
+
 - (void)updateKeypadButton {
+    self.keypadGlass.hidden = [HTPanel dress:self.keypadButton corner:28 color:[UIColor colorWithRed:0.09 green:0.09 blue:0.11 alpha:1] alpha:HTPrefs.liquidDark];
     BOOL unlocked = [HTStore deviceUnlocked];
     self.keypadButton.hidden = !HTPrefs.keypad;
     self.keypadButton.accessibilityLabel = unlocked ? @"Mở máy" : @"Nhập mật mã";
@@ -718,8 +743,8 @@ static const CGFloat kDeleteWidth = 84;
     [button setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
     button.titleLabel.font = [UIFont systemFontOfSize:14 weight:UIFontWeightSemibold];
     button.titleLabel.adjustsFontSizeToFitWidth = YES;
-    button.backgroundColor = HTCardBase();
     button.layer.cornerRadius = 16;
+    [HTPanel paint:button danger:NO];
     [button addTarget:target action:action forControlEvents:UIControlEventTouchUpInside];
     return button;
 }
@@ -944,7 +969,8 @@ static const CGFloat kDeleteWidth = 84;
     self.cancelButton.accessibilityLabel = confirming ? @"Hủy" : @"Ghim, đổi thứ tự, xóa";
     self.actionBar.hidden = !menu || confirming;
     [self.mainButton setTitle:confirming ? @"Xóa hết" : menu ? @"Xong" : @"Thu gọn" forState:UIControlStateNormal];
-    self.mainButton.backgroundColor = confirming ? UIColor.systemRedColor : HTCardBase();
+    [HTPanel paint:self.mainButton danger:confirming];
+    [HTPanel paint:self.cancelButton danger:NO];
 
     if (confirming) {
         NSUInteger total = 0;

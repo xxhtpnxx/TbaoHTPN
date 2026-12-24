@@ -37,6 +37,8 @@ static BOOL sKeypad = YES, sAlwaysPins = YES, sDimPins = NO;
 static CGFloat sKeypadBottom = 68, sClockScale = 1, sClockOffset, sLunarSize = 17;
 static NSString *sClockFontName, *sCardColor;
 static NSInteger sCardFill = 1;
+static BOOL sLiquidAll = NO, sLiquidReal = YES;
+static CGFloat sLiquidBend = 34, sLiquidBlur = 4, sLiquidDark = 0.22, sLiquidRim = 0.7;
 static CGFloat sCardOpacity = 0.45;
 static BOOL sCardBorder = YES;
 static NSArray<NSString *> *sPins;
@@ -96,7 +98,13 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     sAutoExpand = [([self number:@"autoExpand"] ?: @YES) boolValue];
     sShadow = [([self number:@"shadow"] ?: @YES) boolValue];
     sIconScale = MIN(MAX([([self number:@"iconPercent"] ?: @70) doubleValue], 60), 100) / 100.0;
-    sStyle = MIN(MAX([([self number:@"style"] ?: @0) integerValue], HTCardStyleLine), HTCardStyleBubble);
+    sStyle = MIN(MAX([([self number:@"style"] ?: @0) integerValue], HTCardStyleLine), HTCardStyleLiquid);
+    sLiquidAll = [([self number:@"liquidAll"] ?: @NO) boolValue];
+    sLiquidReal = lround([self value:@"liquidKind" fallback:1 min:0 max:1]) == 1;
+    sLiquidBend = [self value:@"liquidBend" fallback:34 min:0 max:60];
+    sLiquidBlur = [self value:@"liquidBlur" fallback:4 min:0 max:16];
+    sLiquidDark = [self value:@"liquidDark" fallback:22 min:0 max:80] / 100;
+    sLiquidRim = [self value:@"liquidRim" fallback:70 min:0 max:100] / 100;
     sOTP = [([self number:@"otp"] ?: @YES) boolValue];
     sTopOffset = MIN(MAX([([self number:@"topOffset"] ?: @222) doubleValue], 120), 500);
 }
@@ -173,6 +181,12 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (NSInteger)cardFill { return sCardFill; }
 + (CGFloat)cardOpacity { return sCardOpacity; }
 + (BOOL)cardBorder { return sCardBorder; }
++ (BOOL)liquid { return sLiquidAll || sStyle == HTCardStyleLiquid; }
++ (BOOL)liquidReal { return sLiquidReal; }
++ (CGFloat)liquidBend { return sLiquidBend; }
++ (CGFloat)liquidBlur { return sLiquidBlur; }
++ (CGFloat)liquidDark { return sLiquidDark; }
++ (CGFloat)liquidRim { return sLiquidRim; }
 + (NSString *)cardColor { return sCardColor; }
 + (BOOL)autoExpand { return sAutoExpand; }
 + (BOOL)shadow { return sShadow; }

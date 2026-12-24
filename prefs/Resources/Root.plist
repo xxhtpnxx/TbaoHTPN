@@ -390,6 +390,7 @@
 				<integer>2</integer>
 				<integer>3</integer>
 				<integer>4</integer>
+				<integer>5</integer>
 			</array>
 			<key>validTitles</key>
 			<array>
@@ -398,6 +399,7 @@
 				<string>Nhuộm màu</string>
 				<string>Cột icon</string>
 				<string>Bong bóng</string>
+				<string>Kính lỏng</string>
 			</array>
 		</dict>
 		<dict>
@@ -495,6 +497,150 @@
 			<real>10.0</real>
 			<key>max</key>
 			<real>90.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Kính lỏng</string>
+			<key>footerText</key>
+			<string>Kiểu thẻ "Kính lỏng" luôn dùng kính này. Bật công tắc để dùng cho cả các kiểu thẻ khác. "Thật" bẻ cong hình nền ở mép; nếu máy nóng hoặc giật thì chọn "Nhẹ".</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSwitchCell</string>
+			<key>label</key>
+			<string>Kính lỏng cho mọi kiểu thẻ</string>
+			<key>key</key>
+			<string>liquidAll</string>
+			<key>default</key>
+			<false/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>Loại kính lỏng</string>
+			<key>key</key>
+			<string>liquidKind</string>
+			<key>default</key>
+			<integer>1</integer>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>Nhẹ</string>
+				<string>Thật (bẻ cong mép)</string>
+			</array>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Kính lỏng: độ khúc xạ</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>liquidBend</string>
+			<key>default</key>
+			<real>34.0</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>max</key>
+			<real>60.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Kính lỏng: độ mờ</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>liquidBlur</string>
+			<key>default</key>
+			<real>4.0</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>max</key>
+			<real>16.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Kính lỏng: độ tối (%)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>liquidDark</string>
+			<key>default</key>
+			<real>22.0</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>max</key>
+			<real>80.0</real>
+			<key>showValue</key>
+			<true/>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Kính lỏng: viền sáng (%)</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSSliderCell</string>
+			<key>key</key>
+			<string>liquidRim</string>
+			<key>default</key>
+			<real>70.0</real>
+			<key>min</key>
+			<real>0.0</real>
+			<key>max</key>
+			<real>100.0</real>
 			<key>showValue</key>
 			<true/>
 			<key>defaults</key>
