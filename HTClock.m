@@ -14,7 +14,7 @@ static char kDateHiddenKey;
 static NSArray<UIView *> *sGlassViews;
 static NSString *sGlassKey;
 
-static const CGFloat kCompactMargin = 18, kCompactGap = 14, kGlassPad = 9;
+static const CGFloat kCompactMargin = 18, kCompactGap = 14, kGlassPad = 9, kSideMax = 116;
 static void (^sOnChange)(void);
 
 @implementation HTClock
@@ -78,14 +78,39 @@ static void (^sOnChange)(void);
     sGlassKey = key;
 }
 
-+ (NSString *)dateText {
-    static NSDateFormatter *formatter;
++ (NSString *)dateWithTemplate:(NSString *)template {
+    static NSMutableDictionary<NSString *, NSDateFormatter *> *formatters;
+    if (!formatters) formatters = [NSMutableDictionary dictionary];
+    NSDateFormatter *formatter = formatters[template];
     if (!formatter) {
         formatter = [NSDateFormatter new];
-        [formatter setLocalizedDateFormatFromTemplate:@"EEEEdMMMM"];
+        [formatter setLocalizedDateFormatFromTemplate:template];
+        formatters[template] = formatter;
     }
     NSString *text = [formatter stringFromDate:NSDate.date];
     return text.length ? [[text substringToIndex:1].localizedUppercaseString stringByAppendingString:[text substringFromIndex:1]] : @"";
+}
+
++ (NSString *)dateText { return [self dateWithTemplate:@"EEEEdMMMM"]; }
+
+// Chữ hai bên giờ. Tắt âm lịch thì thứ nằm bên trái, ngày nằm bên phải.
++ (NSString *)sideText:(BOOL)right {
+    NSString *weekday = [self dateWithTemplate:@"EEEE"], *day = [self dateWithTemplate:@"dMMMM"];
+    if (HTPrefs.lunarMode == 0) return right ? day : weekday;
+    if (!right) return [NSString stringWithFormat:@"%@\n%@", weekday, day];
+    NSArray<NSString *> *parts = [[self longLunar] componentsSeparatedByString:@", "];
+    return [NSString stringWithFormat:@"%@\n%@", parts.firstObject, HTPrefs.lunarMode == 1 ? parts.lastObject : @"Âm lịch"];
+}
+
++ (UIFont *)sideFont:(BOOL)right {
+    CGFloat size = right && HTPrefs.lunarMode != 0 ? HTPrefs.lunarSize : HTPrefs.dateSize;
+    UIFont *font = [UIFont systemFontOfSize:size weight:UIFontWeightSemibold];
+    CGFloat width = [self widthOf:[self sideText:right] font:font];
+    return width > kSideMax ? [font fontWithSize:floor(size * kSideMax / width * 2) / 2] : font;
+}
+
++ (CGFloat)widthOf:(NSString *)text font:(UIFont *)font {
+    return ceil([text sizeWithAttributes:@{NSFontAttributeName: font}].width);     // nhiều dòng thì lấy dòng dài nhất
 }
 
 + (void)prepareFontFolder {
@@ -136,17 +161,23 @@ static void (^sOnChange)(void);
     BOOL custom = HTPrefs.enabled && (compact || HTPrefs.clockFont != 0 || fabs(HTPrefs.clockScale - 1) > 0.005);
     UIFont *font = custom ? ([self fontOfSize:size] ?: [base fontWithSize:size]) : base;
 
-    // Kiểu gọn: chừa đủ chỗ cho ngày và âm lịch bên phải, giờ to quá thì tự co lại.
+    // Chừa đủ chỗ cho ngày và âm lịch, giờ to quá thì tự co lại.
     CGFloat dateWidth = 0;
+    HTClockLayout layout = HTPrefs.clockLayout;
     if (compact) {
-        UIFont *dateFont = [UIFont systemFontOfSize:HTPrefs.dateSize weight:UIFontWeightSemibold];
-        dateWidth = ceil([[self dateText] sizeWithAttributes:@{NSFontAttributeName: dateFont}].width);
-        if ([self compactLunarText]) {
-            UIFont *lunarFont = [UIFont systemFontOfSize:HTPrefs.lunarSize weight:UIFontWeightSemibold];
-            dateWidth = MAX(dateWidth, ceil([[self compactLunarText] sizeWithAttributes:@{NSFontAttributeName: lunarFont}].width));
+        CGFloat full = container.bounds.size.width - 2 * kCompactMargin, room = full;
+        if (layout == HTClockLayoutLeft) {
+            dateWidth = [self widthOf:[self dateText] font:[UIFont systemFontOfSize:HTPrefs.dateSize weight:UIFontWeightSemibold]];
+            NSString *lunarText = [self compactLunarText];
+            if (lunarText) dateWidth = MAX(dateWidth, [self widthOf:lunarText font:[UIFont systemFontOfSize:HTPrefs.lunarSize weight:UIFontWeightSemibold]]);
+            room = full - kCompactGap - dateWidth;
+        } else if (layout == HTClockLayoutSides) {
+            // Hai bên chừa bằng nhau để giờ nằm đúng giữa.
+            dateWidth = MAX([self widthOf:[self sideText:NO] font:[self sideFont:NO]], [self widthOf:[self sideText:YES] font:[self sideFont:YES]]);
+            room = full - 2 * (dateWidth + 10);
         }
-        CGFloat room = MAX(110, container.bounds.size.width - 2 * kCompactMargin - kCompactGap - dateWidth);
         CGFloat wide = [label.text sizeWithAttributes:@{NSFontAttributeName: font}].width;
+        room = MAX(110, room);
         if (wide > room) font = [font fontWithSize:floor(font.pointSize * room / wide)];
     }
     CGPoint inContainer = [self originOf:timeView in:container];
@@ -165,7 +196,10 @@ static void (^sOnChange)(void);
         CGFloat width = ceil(fit.width) + 8, height = ceil(MAX(fit.height, font.lineHeight));
         CGFloat top = digitTop - (font.ascender - glyphTop);
         CGFloat left = (timeView.bounds.size.width - width) / 2;
-        if (compact) left = kCompactMargin - 4 - inContainer.x - [self originOf:container in:[self coverViewAbove:container]].x;
+        if (compact) {
+            CGFloat screenLeft = -inContainer.x - [self originOf:container in:[self coverViewAbove:container]].x;
+            left = screenLeft + (layout == HTClockLayoutLeft ? kCompactMargin - 4 : ([self coverViewAbove:container].bounds.size.width - width) / 2);
+        }
         CGRect frame = CGRectMake(left, top, width, height);
         if ([label respondsToSelector:@selector(setTextAlignment:)]) label.textAlignment = NSTextAlignmentCenter;
         if (fabs(frame.origin.x - label.frame.origin.x) + fabs(frame.origin.y - label.frame.origin.y)
@@ -195,18 +229,24 @@ static void (^sOnChange)(void);
     }
 
     if (compact) {
-        CGFloat clockRight = kCompactMargin - 4 + label.bounds.size.width;
-        CGFloat height = [self placeCompactIn:container left:clockRight + kCompactGap - 4 width:dateWidth
-                                       middle:inContainer.y + (digitTop + bottom) / 2];
-        CGFloat blockHeight = MAX(bottom - digitTop, height), blockMiddle = inContainer.y + (digitTop + bottom) / 2;
+        CGFloat clockRight = kCompactMargin - 4 + label.bounds.size.width, digits = bottom - digitTop;
+        CGFloat middle = inContainer.y + (digitTop + bottom) / 2;
+        // Phần chữ có thể cao hơn chữ số (thò đều trên dưới) hoặc nằm hẳn bên dưới.
+        CGFloat above = 0, below = 0;
+        if (layout == HTClockLayoutLine) below = 8 + [self placeLineIn:container top:inContainer.y + bottom + 8];
+        else {
+            CGFloat height = layout == HTClockLayoutSides ? [self placeSidesIn:container width:dateWidth middle:middle]
+                : [self placeCompactIn:container left:clockRight + kCompactGap - 4 width:dateWidth middle:middle];
+            above = below = MAX(0, height - digits) / 2;
+        }
         CGFloat pad = HTPrefs.clockGlass ? kGlassPad : 0;
-        CGFloat blockBottom = HTPrefs.clockTop + pad + (bottom - digitTop) / 2 + blockHeight / 2 + pad;
+        CGFloat blockBottom = HTPrefs.clockTop + pad + digits + below + pad;
         NSMutableArray<NSValue *> *frames = [NSMutableArray array];
         if (HTPrefs.clockGlass) {
             CGFloat shift = [self originOf:container in:[self coverViewAbove:container]].x;
             CGFloat edge = 8 - shift, width = container.bounds.size.width + 2 * shift - 16;
-            CGRect whole = CGRectMake(edge, blockMiddle - blockHeight / 2 - pad, width, blockHeight + 2 * pad);
-            if (HTPrefs.clockGlass == 1) [frames addObject:@(whole)];
+            CGRect whole = CGRectMake(edge, inContainer.y + digitTop - above - pad, width, digits + above + below + 2 * pad);
+            if (HTPrefs.clockGlass == 1 || layout != HTClockLayoutLeft) [frames addObject:@(whole)];
             else {
                 CGFloat split = clockRight + kCompactGap / 2 - 2 - 8;       // giữa giờ và ngày
                 CGRect left, right;
@@ -276,37 +316,81 @@ static void (^sOnChange)(void);
     return label;
 }
 
-// Kiểu gọn: ngày dương và âm lịch hai dòng bên phải giờ, cân giữa theo chiều cao chữ số. Trả về chiều cao hai dòng.
+// Hai nhãn dùng chung cho các kiểu, đặt lại hết thuộc tính vì kiểu trước có thể đã đổi.
++ (UILabel *)label:(BOOL)lunar in:(UIView *)container {
+    UILabel *label = lunar ? sLunarLabel : sDateLabel;
+    if (label.superview != container) {
+        [label removeFromSuperview];
+        label = [self addLabelTo:container];
+        if (lunar) sLunarLabel = label; else sDateLabel = label;
+    }
+    label.numberOfLines = 1;
+    label.adjustsFontSizeToFitWidth = NO;
+    label.textAlignment = NSTextAlignmentLeft;
+    label.textColor = lunar ? HTPrefs.lunarColor : UIColor.whiteColor;
+    return label;
+}
+
+// Giờ giữa: ngày dương sát lề trái, âm lịch sát lề phải, cân giữa theo chữ số. Trả về chiều cao phần chữ.
++ (CGFloat)placeSidesIn:(UIView *)container width:(CGFloat)width middle:(CGFloat)middle {
+    UIView *cover = [self coverViewAbove:container];
+    CGFloat shift = [self originOf:container in:cover].x, tallest = 0;
+    for (int side = 0; side < 2; side++) {
+        BOOL right = side == 1;
+        UILabel *label = [self label:right in:container];
+        if (right && HTPrefs.lunarMode == 0) label.textColor = UIColor.whiteColor;
+        label.numberOfLines = 2;
+        label.textAlignment = right ? NSTextAlignmentRight : NSTextAlignmentLeft;
+        label.text = [self sideText:right];
+        label.font = [self sideFont:right];
+        CGFloat height = ceil([label sizeThatFits:CGSizeMake(width + 2, CGFLOAT_MAX)].height);
+        CGFloat x = right ? cover.bounds.size.width - kCompactMargin - width - 2 : kCompactMargin;
+        label.frame = CGRectMake(x - shift, middle - height / 2, width + 2, height);
+        tallest = MAX(tallest, height);
+    }
+    return tallest;
+}
+
+// Giờ giữa: một dòng ngày và âm lịch bên dưới. Trả về chiều cao dòng.
++ (CGFloat)placeLineIn:(UIView *)container top:(CGFloat)top {
+    UIView *cover = [self coverViewAbove:container];
+    [sLunarLabel removeFromSuperview];
+    UILabel *label = [self label:NO in:container];
+    UIFont *font = [UIFont systemFontOfSize:HTPrefs.dateSize weight:UIFontWeightSemibold];
+    NSMutableAttributedString *text = [[NSMutableAttributedString alloc] initWithString:[self dateText]
+        attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: UIColor.whiteColor}];
+    if ([self compactLunarText]) {
+        NSString *lunar = HTPrefs.lunarMode == 1 ? [NSString stringWithFormat:@"%@ %@", [[self shortLunar] stringByReplacingOccurrencesOfString:@" ÂL" withString:@""],
+            [[self longLunar] componentsSeparatedByString:@", "].lastObject] : [self shortLunar];
+        [text appendAttributedString:[[NSAttributedString alloc] initWithString:[@"  ·  " stringByAppendingString:lunar]
+            attributes:@{NSFontAttributeName: font, NSForegroundColorAttributeName: HTPrefs.lunarColor}]];
+    }
+    label.attributedText = text;
+    label.textAlignment = NSTextAlignmentCenter;
+    label.adjustsFontSizeToFitWidth = YES;
+    label.minimumScaleFactor = 0.6;
+    CGFloat height = ceil(font.lineHeight);
+    label.frame = CGRectMake(kCompactMargin - [self originOf:container in:cover].x, top, cover.bounds.size.width - 2 * kCompactMargin, height);
+    return height;
+}
+
+// Giờ trái: ngày dương và âm lịch hai dòng bên phải giờ, cân giữa theo chiều cao chữ số. Trả về chiều cao hai dòng.
 + (CGFloat)placeCompactIn:(UIView *)container left:(CGFloat)left width:(CGFloat)wanted middle:(CGFloat)middle {
     CGFloat shift = [self originOf:container in:[self coverViewAbove:container]].x;
     CGFloat x = left - shift, width = MIN(wanted, container.bounds.size.width - kCompactMargin - x);
-    UILabel *date = sDateLabel;
-    if (date.superview != container) {
-        [date removeFromSuperview];
-        date = [self addLabelTo:container];
-        sDateLabel = date;
-    }
+    UILabel *date = [self label:NO in:container];
     date.text = [self dateText];
     date.font = [UIFont systemFontOfSize:HTPrefs.dateSize weight:UIFontWeightSemibold];
-    date.textColor = UIColor.whiteColor;
     date.adjustsFontSizeToFitWidth = YES;
     date.minimumScaleFactor = 0.6;
 
     NSString *lunarText = [self compactLunarText];
-    UILabel *lunar = sLunarLabel;
-    if (!lunarText) {
-        [lunar removeFromSuperview];
-        lunar = nil;
-    } else {
-        if (lunar.superview != container) {
-            [lunar removeFromSuperview];
-            lunar = [self addLabelTo:container];
-            sLunarLabel = lunar;
-        }
+    UILabel *lunar = nil;
+    if (!lunarText) [sLunarLabel removeFromSuperview];
+    else {
+        lunar = [self label:YES in:container];
         lunar.text = lunarText;
         lunar.font = [UIFont systemFontOfSize:HTPrefs.lunarSize weight:UIFontWeightSemibold];
-        lunar.textColor = HTPrefs.lunarColor;
-        lunar.textAlignment = NSTextAlignmentLeft;
         lunar.adjustsFontSizeToFitWidth = YES;
         lunar.minimumScaleFactor = 0.6;
     }
@@ -325,11 +409,7 @@ static void (^sOnChange)(void);
         [label removeFromSuperview];
         return 0;
     }
-    if (label.superview != container) {
-        [label removeFromSuperview];
-        label = [self addLabelTo:container];
-        sLunarLabel = label;
-    }
+    label = [self label:YES in:container];
     label.textAlignment = NSTextAlignmentCenter;
     label.text = mode == 1 ? [self longLunar] : [self shortLunar];
     label.font = [UIFont systemFontOfSize:HTPrefs.lunarSize weight:UIFontWeightSemibold];

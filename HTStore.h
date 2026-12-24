@@ -9,6 +9,13 @@ NSString *HTString(id value);
 
 #pragma mark - Cài đặt
 
+typedef NS_ENUM(NSInteger, HTClockLayout) {
+    HTClockLayoutOriginal = 0,  // như iOS: ngày trên, giờ giữa, âm lịch dưới
+    HTClockLayoutLeft,          // giờ trái, ngày phải
+    HTClockLayoutSides,         // giờ giữa, ngày bên trái, âm lịch bên phải
+    HTClockLayoutLine,          // giờ giữa, một dòng ngày bên dưới
+};
+
 @interface HTPrefs : NSObject
 @property (class, nonatomic, readonly) BOOL enabled;
 @property (class, nonatomic, readonly) BOOL alwaysShow;         // hiện nội dung cả khi còn khóa
@@ -31,7 +38,8 @@ NSString *HTString(id value);
 @property (class, nonatomic, readonly) NSString *clockFontName;
 @property (class, nonatomic, readonly) CGFloat clockScale;
 @property (class, nonatomic, readonly) CGFloat clockOffset;
-@property (class, nonatomic, readonly) BOOL clockCompact;       // giờ bên trái, ngày và âm lịch bên phải
+@property (class, nonatomic, readonly) NSInteger clockLayout;
+@property (class, nonatomic, readonly) BOOL clockCompact;       // mọi kiểu trừ kiểu gốc
 @property (class, nonatomic, readonly) CGFloat clockTop;        // kiểu gọn: mép trên chữ số cách đỉnh màn hình
 @property (class, nonatomic, readonly) CGFloat dateSize;
 @property (class, nonatomic, readonly) NSInteger clockGlass;    // 0: tắt, 1: một tấm, 2: hai viên (chỉ kiểu gọn)

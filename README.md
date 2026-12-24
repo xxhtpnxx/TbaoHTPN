@@ -13,7 +13,7 @@ Gom thông báo trên màn hình khóa iOS 16 thành hàng icon theo từng app 
 - Vuốt thẻ sang trái để xóa một thông báo.
 - Tin có mã OTP thì có nút copy (tự xóa khỏi clipboard sau 2 phút).
 - Danh sách chung của mọi app khi chưa bấm icon: ẩn, một dòng hoặc thẻ đầy đủ.
-- Bố cục đồng hồ gọn: giờ bên trái, ngày và âm lịch bên phải, nhường chỗ cho thông báo; có thể đặt trên kính lỏng.
+- Bố cục đồng hồ gọn: giờ giữa với ngày và âm lịch hai bên, một dòng bên dưới, hoặc giờ bên trái, nhường chỗ cho thông báo; có thể đặt trên kính lỏng.
 - Ít tin thì các khoảng cách tự giãn ra, nhiều tin thì khít lại.
 - Nút tròn mở màn hình nhập mật mã của iOS.
 - Đồng hồ: đổi font (thêm font .ttf/.otf ngay trong Cài đặt > TbaoHTPN > Font đồng hồ), cỡ, vị trí; thêm âm lịch Việt Nam.

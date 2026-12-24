@@ -34,11 +34,12 @@ static CGFloat sListBottom = 142;
 static UIColor *sTitleColor, *sLunarColor;
 static NSInteger sFeedMode = 2, sFeedLimit = 20, sClockFont, sLunarMode = 1;
 static BOOL sKeypad = YES, sAlwaysPins = YES, sDimPins = NO;
-static CGFloat sKeypadBottom = 68, sClockScale = 1, sClockOffset, sLunarSize = 17, sClockTop = 64, sDateSize = 17;
+static CGFloat sKeypadBottom = 68, sClockScale = 1, sClockOffset, sLunarSize = 17, sClockTop = 76, sDateSize = 17;
 static NSInteger sClockGlass = 0;
 static CGFloat sClockGlassCorner = 26, sClockGlassDark = 0.15, sCardGap = 10;
 static BOOL sAutoSpace = YES, sShowPin = YES;
-static BOOL sClockCompact = YES, sHideHint = YES;
+static NSInteger sClockLayout = HTClockLayoutSides;
+static BOOL sHideHint = YES;
 static NSString *sClockFontName, *sCardColor;
 static NSInteger sCardFill = 1;
 static BOOL sLiquidAll = NO, sLiquidReal = YES;
@@ -89,14 +90,14 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     sClockFontName = [self string:@"clockFontName"];
     sClockScale = [self value:@"clockPercent" fallback:100 min:50 max:150] / 100;
     sClockOffset = [self value:@"clockOffset" fallback:0 min:-40 max:300];
-    sClockCompact = lround([self value:@"clockLayout" fallback:1 min:0 max:1]) == 1;
+    sClockLayout = lround([self value:@"clockLayout" fallback:HTClockLayoutSides min:0 max:3]);
     sClockGlass = lround([self value:@"clockGlass" fallback:0 min:0 max:2]);
     sClockGlassCorner = [self value:@"clockGlassCorner" fallback:26 min:0 max:40];
     sClockGlassDark = [self value:@"clockGlassDark" fallback:15 min:0 max:80] / 100;
     sAutoSpace = [([self number:@"autoSpace"] ?: @YES) boolValue];
     sCardGap = [self value:@"cardGap" fallback:10 min:4 max:24];
     sShowPin = [([self number:@"showPin"] ?: @YES) boolValue];
-    sClockTop = [self value:@"clockTop" fallback:64 min:40 max:200];
+    sClockTop = [self value:@"clockTop" fallback:76 min:40 max:200];
     sDateSize = [self value:@"dateSize" fallback:17 min:11 max:26];
     sHideHint = [([self number:@"hideHint"] ?: @YES) boolValue];
     sLunarMode = lround([self value:@"lunarMode" fallback:1 min:0 max:3]);
@@ -139,7 +140,8 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (NSString *)clockFontName { return sClockFontName; }
 + (CGFloat)clockScale { return sClockScale; }
 + (CGFloat)clockOffset { return sClockOffset; }
-+ (BOOL)clockCompact { return sClockCompact; }
++ (NSInteger)clockLayout { return sClockLayout; }
++ (BOOL)clockCompact { return sClockLayout != HTClockLayoutOriginal; }
 + (CGFloat)clockTop { return sClockTop; }
 + (NSInteger)clockGlass { return sClockGlass; }
 + (CGFloat)clockGlassCorner { return sClockGlassCorner; }

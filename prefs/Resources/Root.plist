@@ -42,18 +42,22 @@
 			<key>key</key>
 			<string>clockLayout</string>
 			<key>default</key>
-			<integer>1</integer>
+			<integer>2</integer>
 			<key>detail</key>
 			<string>PSListItemsController</string>
 			<key>validValues</key>
 			<array>
-				<integer>0</integer>
+				<integer>2</integer>
+				<integer>3</integer>
 				<integer>1</integer>
+				<integer>0</integer>
 			</array>
 			<key>validTitles</key>
 			<array>
-				<string>Giữa màn hình</string>
-				<string>Gọn: giờ trái, ngày phải</string>
+				<string>Giờ giữa, ngày hai bên</string>
+				<string>Giờ giữa, một dòng dưới</string>
+				<string>Giờ trái, ngày phải</string>
+				<string>Như iOS gốc</string>
 			</array>
 			<key>defaults</key>
 			<string>com.htpn.tbaohtpn</string>
@@ -96,9 +100,9 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>Kiểu gọn: cách đỉnh màn hình</string>
+			<string>Cụm giờ cách đỉnh màn hình</string>
 			<key>footerText</key>
-			<string>Hàng icon và thông báo tự chạy theo.</string>
+			<string>Kéo tăng để hạ cả cụm giờ, hàng icon và thông báo xuống.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -106,7 +110,7 @@
 			<key>key</key>
 			<string>clockTop</string>
 			<key>default</key>
-			<real>64.0</real>
+			<real>76.0</real>
 			<key>min</key>
 			<real>40.0</real>
 			<key>max</key>
@@ -122,7 +126,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>Kiểu gọn: cỡ chữ ngày</string>
+			<string>Cỡ chữ ngày</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -148,7 +152,7 @@
 			<key>label</key>
 			<string>Kính lỏng cho đồng hồ</string>
 			<key>footerText</key>
-			<string>Dùng với bố cục gọn. Khúc xạ, độ mờ, viền sáng dùng chung với phần Kính lỏng của thẻ.</string>
+			<string>Không dùng với kiểu như iOS gốc. "Hai viên" chỉ có ở kiểu giờ trái, các kiểu khác thành một tấm. Khúc xạ, độ mờ, viền sáng dùng chung với thẻ.</string>
 		</dict>
 		<dict>
 			<key>cell</key>
@@ -230,7 +234,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>Dời lên / xuống (kiểu giữa màn hình)</string>
+			<string>Dời lên / xuống (chỉ kiểu như iOS gốc)</string>
 			<key>footerText</key>
 			<string>Ngày, giờ, âm lịch, hàng icon và thông báo cùng chạy theo.</string>
 		</dict>
@@ -1234,7 +1238,7 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
-			<string>Vị trí hàng icon (kiểu giữa màn hình)</string>
+			<string>Vị trí hàng icon (chỉ kiểu như iOS gốc)</string>
 		</dict>
 		<dict>
 			<key>cell</key>
