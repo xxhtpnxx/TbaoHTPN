@@ -57,7 +57,7 @@ static void HTUpdateCell(UIView *cell) {
 
 // Hàng icon nằm đúng chỗ dòng "Trung tâm thông báo" nên ẩn dòng đó khi có icon.
 static void HTUpdateHeader(UIView *header) {
-    HTSetHidden(header, sReady && HTPrefs.enabled && sPanel.window && [HTStore shared].groups.count > 0);
+    HTSetHidden(header, sReady && HTPrefs.enabled && sPanel.window && ([HTStore shared].groups.count > 0 || [HTStore shared].requestCount > 0));
 }
 
 static void HTUpdateAllCells(void) {
@@ -204,6 +204,33 @@ HT_REQUEST_HOOK(remove, remove)
 HT_GROUP_HOOK(groupInsert)
 HT_GROUP_HOOK(groupModify)
 HT_GROUP_HOOK(groupRemove)
+
+#pragma mark - Chặn hẳn tin nhóm
+
+// Bỏ thông báo ngay cửa vào của SpringBoard, trước khi iOS phát tiếng, rung hay sáng màn hình.
+// Mọi trường hợp không chắc chắn thì cho đi qua như gốc.
+static BOOL HTShouldBlock(id request) {
+    @try {
+        if (!sReady || !HTPrefs.enabled || !request) return NO;
+        return [HTStore filterModeFor:request] == HTFilterBlock;
+    } @catch (NSException *exception) {
+        HTLog(@"Bộ lọc lỗi: %@", exception);
+        return NO;
+    }
+}
+
+static void *(*orig_post)(id, SEL, id);
+static void *hook_post(id self, SEL _cmd, id request) {
+    if (!HTShouldBlock(request)) return orig_post(self, _cmd, request);
+    HTOnMain(^{ HTPanel.blockedCount++; });
+    return NULL;
+}
+
+// Tin đã chặn mà app sửa lại nội dung: cũng bỏ, để không lọt vào bằng đường này.
+static void *(*orig_postModify)(id, SEL, id);
+static void *hook_postModify(id self, SEL _cmd, id request) {
+    return HTShouldBlock(request) ? NULL : orig_postModify(self, _cmd, request);
+}
 
 #pragma mark - Hook giao diện
 
@@ -408,6 +435,9 @@ __attribute__((constructor)) static void HTInit(void) {
         HTHook("NCNotificationGroupList", @"insertNotificationRequest:", 1, (IMP)hook_groupInsert, &orig_groupInsert);
         HTHook("NCNotificationGroupList", @"modifyNotificationRequest:", 1, (IMP)hook_groupModify, &orig_groupModify);
         HTHook("NCNotificationGroupList", @"removeNotificationRequest:", 1, (IMP)hook_groupRemove, &orig_groupRemove);
+
+        HTPanel.canBlock = HTHook("NCNotificationDispatcher", @"postNotificationWithRequest:", 1, (IMP)hook_post, &orig_post);
+        HTHook("NCNotificationDispatcher", @"modifyNotificationWithRequest:", 1, (IMP)hook_postModify, &orig_postModify);
 
         sReady = ok;
         HTLog(@"Khởi động, sẵn sàng = %d", sReady);

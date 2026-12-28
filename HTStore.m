@@ -47,6 +47,7 @@ static CGFloat sLiquidBend = 34, sLiquidBlur = 4, sLiquidDark = 0.22, sLiquidRim
 static CGFloat sCardOpacity = 0.45;
 static BOOL sCardBorder = YES;
 static NSArray<NSString *> *sPins;
+static HTFilter *sFilter;
 static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner = 0.12, sCardCorner = 10;
 
 @implementation HTPrefs
@@ -76,6 +77,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     if ([pins isKindOfClass:NSArray.class]) for (id pin in pins) if ([pin isKindOfClass:NSString.class]) [valid addObject:pin];
     sPins = valid.copy;
     sTitleColor = [self readTitleColor];
+    [self readFilter];
     sFeedMode = lround([self value:@"feedMode" fallback:2 min:0 max:2]);
     sFeedLimit = lround([self value:@"feedLimit" fallback:20 min:5 max:50]);
     sCardFill = lround([self value:@"cardFill" fallback:1 min:0 max:2]);
@@ -181,6 +183,30 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (CGFloat)listBottom { return sListBottom; }
 + (NSArray<NSString *> *)pins { return sPins ?: @[]; }
 
++ (HTFilter *)filter {
+    @synchronized (HTFilter.class) { return sFilter; }
+}
+
++ (void)readFilter {
+    id rules = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("filterRules"), CFSTR("com.htpn.tbaohtpn")));
+    HTFilter *filter = [[HTFilter alloc] initWithMode:lround([self value:@"filterMode" fallback:HTFilterGather min:0 max:3])
+                                             prefixes:[self string:@"filterPrefixes"] ?: @"Cộng đồng:"
+                                                words:[self string:@"filterWords"] rules:rules];
+    @synchronized (HTFilter.class) { sFilter = filter; }
+}
+
++ (void)saveFilter:(NSString *)key value:(id)value {
+    CFPreferencesSetAppValue((__bridge CFStringRef)key, (__bridge CFPropertyListRef)value, CFSTR("com.htpn.tbaohtpn"));
+    CFPreferencesAppSynchronize(CFSTR("com.htpn.tbaohtpn"));
+    [self readFilter];
+}
+
++ (void)setFilterMode:(HTFilterMode)mode { [self saveFilter:@"filterMode" value:@(mode)]; }
+
++ (void)setFilterMode:(HTFilterMode)mode section:(NSString *)section title:(NSString *)title {
+    [self saveFilter:@"filterRules" value:[self.filter rulesBySetting:mode section:section title:title]];
+}
+
 + (void)savePins:(NSArray<NSString *> *)pins {
     sPins = pins.copy;
     CFPreferencesSetAppValue(CFSTR("pinned"), (__bridge CFArrayRef)sPins, CFSTR("com.htpn.tbaohtpn"));
@@ -274,7 +300,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     BOOL isNew = self.requests[key] == nil;
     self.requests[key] = request;
     BOOL recent = fabs([self dateOf:request].timeIntervalSinceNow) < 10;
-    if (self.onChange) self.onChange(isNew && recent ? [self sectionOf:request] : nil);
+    if (self.onChange) self.onChange(isNew && recent && [HTStore filterModeFor:request] == HTFilterOff ? [self sectionOf:request] : nil);
 }
 
 - (void)replace:(id)request {
@@ -301,7 +327,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
         fresh[key] = request;
         id old = self.requests[key];
         if (old != request) changed = YES;
-        if (!old && fabs([self dateOf:request].timeIntervalSinceNow) < 10) newSection = [self sectionOf:request];
+        if (!old && fabs([self dateOf:request].timeIntervalSinceNow) < 10 && [HTStore filterModeFor:request] == HTFilterOff) newSection = [self sectionOf:request];
     }
     if (!changed && fresh.count == self.requests.count) return;
     self.requests = fresh;
@@ -309,6 +335,31 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 }
 
 - (NSUInteger)requestCount { return self.requests.count; }
+
++ (HTFilterMode)rawModeFor:(id)request filter:(HTFilter *)filter {
+    return [filter modeFor:HTString(HTGet(request, @"sectionIdentifier")) title:HTString(HTGet(HTGet(request, @"content"), @"title"))];
+}
+
++ (NSString *)wordFor:(id)request filter:(HTFilter *)filter {
+    id content = HTGet(request, @"content");
+    NSMutableArray *parts = [NSMutableArray array];
+    for (NSString *name in @[@"title", @"subtitle", @"message"]) {
+        NSString *part = HTString(HTGet(content, name));
+        if (part) [parts addObject:part];
+    }
+    return [filter wordInText:[parts componentsJoinedByString:@"\n"]];
+}
+
++ (HTFilterMode)filterModeFor:(id)request {
+    HTFilter *filter = HTPrefs.filter;
+    HTFilterMode mode = [self rawModeFor:request filter:filter];
+    return mode != HTFilterOff && [self wordFor:request filter:filter] ? HTFilterOff : mode;
+}
+
++ (NSString *)rescueWordFor:(id)request {
+    HTFilter *filter = HTPrefs.filter;
+    return [self rawModeFor:request filter:filter] != HTFilterOff ? [self wordFor:request filter:filter] : nil;
+}
 
 - (HTGroup *)groupFor:(NSString *)section request:(id)request {
     NSArray *info = [self infoFor:section request:request];
@@ -329,6 +380,7 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
     NSMutableArray<HTGroup *> *groups = [NSMutableArray array];
     NSMutableDictionary<NSString *, HTGroup *> *bySection = [NSMutableDictionary dictionary];
     for (id request in sorted) {
+        if ([HTStore filterModeFor:request] == HTFilterBlock) continue;     // không hiện, không đếm
         NSString *section = [self sectionOf:request];
         HTGroup *group = bySection[section];
         if (!group) {

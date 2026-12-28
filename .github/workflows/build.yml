@@ -15,6 +15,10 @@ jobs:
       THEOS: ${{ github.workspace }}/theos
     steps:
       - uses: actions/checkout@v4
+      - name: Test filter
+        run: |
+          clang -fobjc-arc -Wall -Werror -framework Foundation test/filter_test.m HTFilter.m -o /tmp/filter_test
+          /tmp/filter_test
       - name: Install tools
         run: |
           # brew có thể báo lỗi ở bước link dù đã cài xong, nên tự kiểm tra lại.

@@ -1,4 +1,5 @@
 #import <UIKit/UIKit.h>
+#import "HTFilter.h"
 
 #define HTLog(fmt, ...) NSLog(@"[TbaoHTPN] " fmt, ##__VA_ARGS__)
 
@@ -72,6 +73,9 @@ typedef NS_ENUM(NSInteger, HTClockLayout) {
 @property (class, nonatomic, readonly) NSInteger style;         // HTCardStyle
 @property (class, nonatomic, readonly) CGFloat topOffset;       // vị trí hàng icon, tính từ đỉnh màn hình
 + (void)reload;
+@property (class, atomic, readonly) HTFilter *filter;        // bộ lọc tin nhóm, đọc được từ mọi luồng
++ (void)setFilterMode:(HTFilterMode)mode;                   // mức chung cho tin Cộng đồng
++ (void)setFilterMode:(HTFilterMode)mode section:(NSString *)section title:(NSString *)title;
 + (void)togglePin:(NSString *)section;
 + (void)swapPin:(NSString *)first with:(NSString *)second;
 @end
@@ -113,7 +117,10 @@ typedef NS_ENUM(NSInteger, HTCardStyle) {
 @property (nonatomic, copy) NSString *lastError;    // lý do lần xóa gần nhất không gọi được
 - (void)open:(id)request;
 - (void)openApp:(NSString *)bundleID;
-- (NSUInteger)requestCount;
+- (NSUInteger)requestCount;                         // kể cả tin bị chặn
+
++ (HTFilterMode)filterModeFor:(id)request;          // đã xét từ khóa
++ (NSString *)rescueWordFor:(id)request;            // từ khóa giúp tin nhóm này không bị lọc
 
 + (BOOL)deviceUnlocked;
 + (BOOL)contentHiddenFor:(id)request;

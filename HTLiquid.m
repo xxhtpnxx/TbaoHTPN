@@ -112,7 +112,7 @@ static Class HTBackdropClass(void) {
 + (Class)layerClass { return HTBackdropClass() ?: CALayer.class; }
 @end
 
-static id HTFilter(NSString *type, NSDictionary *values) {
+static id HTMakeFilter(NSString *type, NSDictionary *values) {
     SEL make = NSSelectorFromString(@"filterWithType:");
     Class filterClass = objc_getClass("CAFilter");
     if (![filterClass respondsToSelector:make]) return nil;
@@ -154,8 +154,8 @@ static void HTSetBool(id object, NSString *setter, BOOL value) {
                 SEL scale = NSSelectorFromString(@"setScale:");
                 if ([layer respondsToSelector:scale]) ((void (*)(id, SEL, CGFloat))objc_msgSend)(layer, scale, HTPrefs.liquidBlur > 8 ? 0.5 : 1);
                 NSMutableArray *filters = [NSMutableArray array];
-                id blur = HTPrefs.liquidBlur > 0.5 ? HTFilter(@"gaussianBlur", @{@"inputRadius": @(HTPrefs.liquidBlur), @"inputNormalizeEdges": @YES}) : nil;
-                id saturate = HTFilter(@"colorSaturate", @{@"inputAmount": @1.3});
+                id blur = HTPrefs.liquidBlur > 0.5 ? HTMakeFilter(@"gaussianBlur", @{@"inputRadius": @(HTPrefs.liquidBlur), @"inputNormalizeEdges": @YES}) : nil;
+                id saturate = HTMakeFilter(@"colorSaturate", @{@"inputAmount": @1.3});
                 if (blur) [filters addObject:blur];
                 if (saturate) [filters addObject:saturate];
                 layer.filters = filters;

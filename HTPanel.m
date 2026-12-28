@@ -50,6 +50,7 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
 @property (nonatomic, copy) NSString *otp;
 @property (nonatomic, assign) BOOL compact;     // dạng một dòng trong danh sách chung
 @property (nonatomic, strong) UIButton *otpButton;
+@property (nonatomic, assign) BOOL gather;      // thẻ gom tin nhóm
 @property (nonatomic, copy) void (^onToggle)(void);         // "Xem thêm" / "Thu gọn"
 @property (nonatomic, copy) void (^onToggleThread)(void);   // "Xem N tin cũ hơn" / "Gộp lại"
 @end
@@ -114,6 +115,53 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
         ]];
         self.isAccessibilityElement = YES;
         self.accessibilityLabel = [NSString stringWithFormat:@"%@, %@, %@, %@", group.name, title, message, time.text];
+        self.accessibilityTraits = UIAccessibilityTraitButton;
+    }
+    return self;
+}
+
+// Thẻ gom: "13 tin nhóm", chạm để mở ra các nhóm bên trong.
+- (instancetype)initGatherWithRequests:(NSArray *)requests detail:(NSString *)detail open:(BOOL)open {
+    if ((self = [super initWithFrame:CGRectZero])) {
+        _requests = [requests copy];
+        _gather = YES;
+        HTSkin *skin = [HTSkin skinFor:[UIColor colorWithWhite:0.78 alpha:1] brightness:0.6];
+        self.layer.cornerRadius = HTPrefs.cardCorner;
+        self.layer.cornerCurve = kCACornerCurveContinuous;
+        [skin applyTo:self];
+
+        UIImageView *icon = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:@"person.3.fill"]];
+        icon.contentMode = UIViewContentModeScaleAspectFit;
+        icon.tintColor = skin.ink;
+        NSString *title = [NSString stringWithFormat:@"%lu tin nhóm", (unsigned long)requests.count];
+        UILabel *titleLabel = [HTCard label:title font:[UIFont systemFontOfSize:HTPrefs.titleSize weight:UIFontWeightHeavy] color:skin.ink];
+        UIStackView *text = [[UIStackView alloc] initWithArrangedSubviews:@[titleLabel]];
+        text.axis = UILayoutConstraintAxisVertical;
+        text.spacing = 2;
+        if (detail) [text addArrangedSubview:[HTCard label:detail font:[UIFont systemFontOfSize:HTPrefs.bodySize] color:[skin.ink colorWithAlphaComponent:0.85]]];
+        [text setContentHuggingPriority:1 forAxis:UILayoutConstraintAxisHorizontal];
+        UIImageView *arrow = [[UIImageView alloc] initWithImage:[UIImage systemImageNamed:open ? @"chevron.up" : @"chevron.down"]];
+        arrow.contentMode = UIViewContentModeScaleAspectFit;
+        arrow.tintColor = skin.ink;
+
+        UIStackView *line = [[UIStackView alloc] initWithArrangedSubviews:@[icon, text, arrow]];
+        line.spacing = 12;
+        line.alignment = UIStackViewAlignmentCenter;
+        line.userInteractionEnabled = NO;
+        line.translatesAutoresizingMaskIntoConstraints = NO;
+        [self addSubview:line];
+        [NSLayoutConstraint activateConstraints:@[
+            [icon.widthAnchor constraintEqualToConstant:32],
+            [icon.heightAnchor constraintEqualToConstant:26],
+            [arrow.widthAnchor constraintEqualToConstant:16],
+            [arrow.heightAnchor constraintEqualToConstant:16],
+            [line.topAnchor constraintEqualToAnchor:self.topAnchor constant:11],
+            [line.bottomAnchor constraintEqualToAnchor:self.bottomAnchor constant:-11],
+            [line.leadingAnchor constraintEqualToAnchor:self.leadingAnchor constant:14],
+            [line.trailingAnchor constraintEqualToAnchor:self.trailingAnchor constant:-14],
+        ]];
+        self.isAccessibilityElement = YES;
+        self.accessibilityLabel = [NSString stringWithFormat:@"%@, %@, %@", title, detail ?: @"", open ? @"đang mở" : @"đang gộp"];
         self.accessibilityTraits = UIAccessibilityTraitButton;
     }
     return self;
@@ -199,6 +247,10 @@ static UIColor *HTMix(UIColor *color, CGFloat amount) {
                 cut = YES;
             }
         }
+        // Tin nhóm vẫn được báo vì có từ khóa: nói rõ lý do.
+        NSString *word = hidden ? nil : [HTStore rescueWordFor:request];
+        if (word) [body addArrangedSubview:[HTCard label:[@"Có từ khóa: " stringByAppendingString:word]
+                                                    font:[UIFont systemFontOfSize:MAX(11, HTPrefs.bodySize - 2) weight:UIFontWeightSemibold] color:skin.accent]];
         // Chỗ dành cho các nút chữ ở cuối thẻ.
         BOOL threadButton = canOpen && total > 1;
         UIView *moreSpace = nil;
@@ -573,6 +625,7 @@ static const CGFloat kDeleteWidth = 84;
 @property (nonatomic, strong) HTGroup *group;
 @property (nonatomic, copy) NSString *key;      // app + người gửi, để nhớ nhóm nào đang mở
 @property (nonatomic, assign) BOOL contentHidden;
+@property (nonatomic, assign) HTFilterMode mode;
 @property (nonatomic, strong) NSMutableArray *requests;
 @end
 
@@ -596,6 +649,12 @@ static const CGFloat kDeleteWidth = 84;
 @property (nonatomic, strong) UIButton *mainButton;     // Thu gọn / Xong / Xóa hết
 @property (nonatomic, strong) UIButton *cancelButton;
 @property (nonatomic, strong) UIStackView *actionBar;
+@property (nonatomic, assign) BOOL filtering;           // đang mở menu lọc
+@property (nonatomic, assign) BOOL filterAll;           // đang chỉnh mức chung, không phải riêng một nhóm
+@property (nonatomic, copy) NSString *filterSection;
+@property (nonatomic, copy) NSString *filterTitle;      // nil khi mở từ thẻ gom
+@property (nonatomic, strong) UIStackView *scopeBar;    // "Nhóm này" / "Mọi tin nhóm"
+@property (nonatomic, strong) UILabel *noteLabel;       // giải thích mức đang chọn
 @property (nonatomic, strong) NSMutableSet<NSString *> *expandedKeys;       // các tin đang "Xem thêm"
 @property (nonatomic, strong) NSMutableSet<NSString *> *expandedSenders;    // các người gửi đang mở tin cũ
 @property (nonatomic, strong) UIView *listClip;         // giữ phần mờ dần ở đáy, đứng yên khi cuộn
@@ -604,7 +663,15 @@ static const CGFloat kDeleteWidth = 84;
 @property (nonatomic, strong) UIStackView *cardStack;
 @end
 
+static BOOL sCanBlock;
+static NSUInteger sBlockedCount;
+
 @implementation HTPanel
+
++ (BOOL)canBlock { return sCanBlock; }
++ (void)setCanBlock:(BOOL)canBlock { sCanBlock = canBlock; }
++ (NSUInteger)blockedCount { return sBlockedCount; }
++ (void)setBlockedCount:(NSUInteger)blockedCount { sBlockedCount = blockedCount; }
 
 - (instancetype)initWithFrame:(CGRect)frame {
     if ((self = [super initWithFrame:frame])) {
@@ -648,6 +715,18 @@ static const CGFloat kDeleteWidth = 84;
         [_headerView addSubview:_mainButton];
         [_headerView addSubview:_cancelButton];
         [_headerView addSubview:_actionBar];
+        _scopeBar = [UIStackView new];
+        _scopeBar.spacing = 8;
+        _scopeBar.distribution = UIStackViewDistributionFillEqually;
+        _scopeBar.hidden = YES;
+        [_headerView addSubview:_scopeBar];
+        _noteLabel = [UILabel new];
+        _noteLabel.font = [UIFont systemFontOfSize:14];
+        _noteLabel.textColor = UIColor.whiteColor;
+        _noteLabel.numberOfLines = 3;
+        _noteLabel.hidden = YES;
+        [HTPanel addShadow:_noteLabel];
+        [_headerView addSubview:_noteLabel];
         [self addSubview:_headerView];
 
         _listClip = [UIView new];
@@ -756,7 +835,7 @@ static const CGFloat kDeleteWidth = 84;
 - (UIView *)hitTest:(CGPoint)point withEvent:(UIEvent *)event {
     UIView *hit = [super hitTest:point withEvent:event];
     if (hit == self.iconsView && self.iconsView.scrollEnabled) return hit;
-    return (hit == self || hit == self.iconsView || hit == self.headerView || hit == self.listClip || hit == self.actionBar) ? nil : hit;
+    return (hit == self || hit == self.iconsView || hit == self.headerView || hit == self.listClip || hit == self.actionBar || hit == self.scopeBar) ? nil : hit;
 }
 
 // Vừa lên màn hình: tính lại xem ô thông báo gốc nào cần ẩn.
@@ -812,11 +891,28 @@ static const CGFloat kDeleteWidth = 84;
     return nil;
 }
 
+// Không kể tin bị chặn hẳn.
+- (NSUInteger)totalCount {
+    NSUInteger total = 0;
+    for (HTGroup *group in self.groups) total += group.requests.count;
+    return total;
+}
+
+// Tin "Ẩn" không vào danh sách chung.
+- (BOOL)hasFeed {
+    for (HTGroup *group in self.groups) {
+        for (id request in group.requests) if ([HTStore filterModeFor:request] != HTFilterHide) return YES;
+    }
+    return NO;
+}
+
 - (void)reload {
     self.groups = [HTStore shared].groups;
+    // Máy vừa khóa lại: đóng menu lọc vì nó có tên nhóm.
+    if (self.filtering && !self.filterAll && !HTPrefs.alwaysShow && ![HTStore deviceUnlocked]) self.filtering = NO;
     if ([self groupFor:self.openSection].requests.count == 0) self.openSection = nil;
     if (![self groupFor:self.menuSection]) self.menuSection = nil;
-    if ([HTStore shared].requestCount == 0) self.confirmingClearAll = NO;
+    if ([self totalCount] == 0) self.confirmingClearAll = NO;
     if (![self paged] || self.page * ([self maxCells] - 1) >= (NSInteger)self.groups.count) self.page = 0;
     [self rebuildIcons];
     [self rebuildCards];
@@ -827,6 +923,7 @@ static const CGFloat kDeleteWidth = 84;
 - (void)collapse {
     self.flashToken++;
     self.confirmingClearAll = NO;
+    self.filtering = NO;
     self.menuSection = nil;
     self.openSection = nil;
     [self.expandedKeys removeAllObjects];
@@ -848,7 +945,7 @@ static const CGFloat kDeleteWidth = 84;
 
 - (void)flashSection:(NSString *)section {
     // Người dùng đang xem app khác hoặc đang mở menu thì không cướp chỗ.
-    if (self.confirmingClearAll || self.menuSection) return;
+    if (self.confirmingClearAll || self.menuSection || self.filtering) return;
     if (HTPrefs.feedMode != 0) return;      // danh sách chung đã đưa tin mới lên đầu
     if (self.openSection && ![self.openSection isEqualToString:section]) return;
     BOOL alreadyReading = self.openSection != nil;
@@ -957,7 +1054,11 @@ static const CGFloat kDeleteWidth = 84;
     HTGroup *group = [self groupFor:self.openSection];
     BOOL confirming = self.confirmingClearAll;
 
-    BOOL feed = !group && !menu && !confirming && HTPrefs.feedMode != 0 && [HTStore shared].requestCount > 0;
+    for (UIView *view in self.scopeBar.arrangedSubviews.copy) [view removeFromSuperview];
+    self.scopeBar.hidden = self.noteLabel.hidden = YES;
+    if (self.filtering && !menu && !confirming) { [self buildFilterMenu]; return; }
+
+    BOOL feed = !group && !menu && !confirming && HTPrefs.feedMode != 0 && [self hasFeed];
     // Kiểu đồng hồ gọn bỏ luôn dòng "Tất cả" để thẻ lên cao hơn.
     self.headerView.hidden = !group && !menu && !confirming && (!feed || HTPrefs.clockCompact);
     self.listClip.hidden = (!group && !feed) || menu || confirming;
@@ -971,9 +1072,7 @@ static const CGFloat kDeleteWidth = 84;
     [HTPanel paint:self.cancelButton danger:NO];
 
     if (confirming) {
-        NSUInteger total = 0;
-        for (HTGroup *item in self.groups) total += item.requests.count;
-        self.headerLabel.text = [NSString stringWithFormat:@"Xóa hết %lu thông báo?", (unsigned long)total];
+        self.headerLabel.text = [NSString stringWithFormat:@"Xóa hết %lu thông báo?", (unsigned long)[self totalCount]];
         return;
     }
     if (menu) {
@@ -985,9 +1084,7 @@ static const CGFloat kDeleteWidth = 84;
 
     NSArray<HTThread *> *threads;
     if (feed) {
-        NSUInteger total = 0;
-        for (HTGroup *item in self.groups) total += item.requests.count;
-        self.headerLabel.text = [NSString stringWithFormat:@"Tất cả · %lu", (unsigned long)total];
+        self.headerLabel.text = [NSString stringWithFormat:@"Tất cả · %lu", (unsigned long)[self totalCount]];
         threads = [self threadsOf:self.groups];
     } else {
         self.headerLabel.text = group.name;
@@ -996,21 +1093,53 @@ static const CGFloat kDeleteWidth = 84;
 
     CGFloat cardWidth = [self panelWidth] - 2 * kSideMargin;
     NSInteger shown = 0, limit = feed ? HTPrefs.feedLimit : 30;
+    NSMutableArray<HTThread *> *gathered = [NSMutableArray array];
     for (HTThread *thread in threads) {
-        if (++shown > limit) break;
-        NSArray *requests = thread.requests;
-        BOOL open = requests.count > 1 && !thread.contentHidden && [self.expandedSenders containsObject:thread.key];
-        if (feed && HTPrefs.feedMode == 1 && !open && ![self.openedLines containsObject:thread.key]) {
-            [self addRowWithCard:[[HTCard alloc] initCompactWithRequests:requests group:thread.group] thread:thread indent:0];
-            continue;
+        // Bấm icon thì tin "Ẩn" cũng xem được, nằm trong thẻ gom.
+        if (thread.mode == HTFilterGather || (thread.mode == HTFilterHide && !feed)) [gathered addObject:thread];
+        else if (thread.mode == HTFilterOff && shown < limit) {
+            shown++;
+            [self addThread:thread feed:feed width:cardWidth indent:0];
         }
-        // Đang gộp: thẻ đại diện cho cả nhóm. Đang mở: mỗi tin một thẻ, vuốt xóa được từng tin.
-        [self addCardFor:open ? @[requests.firstObject] : requests total:requests.count canOpen:!thread.contentHidden
-                    open:open thread:thread width:cardWidth indent:0];
-        if (!open) continue;
-        for (NSUInteger i = 1; i < MIN(requests.count, 20u); i++) {
-            [self addCardFor:@[requests[i]] total:1 canOpen:NO open:NO thread:thread width:cardWidth indent:16];
-        }
+    }
+    if (gathered.count) [self addGather:gathered feed:feed width:cardWidth openByDefault:!feed && shown == 0];
+}
+
+- (void)addThread:(HTThread *)thread feed:(BOOL)feed width:(CGFloat)width indent:(CGFloat)indent {
+    NSArray *requests = thread.requests;
+    BOOL open = requests.count > 1 && !thread.contentHidden && [self.expandedSenders containsObject:thread.key];
+    if (feed && HTPrefs.feedMode == 1 && !open && ![self.openedLines containsObject:thread.key]) {
+        [self addRowWithCard:[[HTCard alloc] initCompactWithRequests:requests group:thread.group] thread:thread indent:indent];
+        return;
+    }
+    // Đang gộp: thẻ đại diện cho cả nhóm. Đang mở: mỗi tin một thẻ, vuốt xóa được từng tin.
+    [self addCardFor:open ? @[requests.firstObject] : requests total:requests.count canOpen:!thread.contentHidden
+                open:open thread:thread width:width indent:indent];
+    if (!open) return;
+    for (NSUInteger i = 1; i < MIN(requests.count, 20u); i++) {
+        [self addCardFor:@[requests[i]] total:1 canOpen:NO open:NO thread:thread width:width indent:indent + 16];
+    }
+}
+
+// Một thẻ cho mọi tin nhóm, nằm cuối danh sách. App chỉ có tin nhóm thì mở sẵn.
+- (void)addGather:(NSArray<HTThread *> *)threads feed:(BOOL)feed width:(CGFloat)width openByDefault:(BOOL)openByDefault {
+    NSMutableArray *requests = [NSMutableArray array];
+    BOOL hidden = NO;
+    for (HTThread *thread in threads) {
+        [requests addObjectsFromArray:thread.requests];
+        hidden |= thread.contentHidden;
+    }
+    NSString *key = feed ? @"#gom" : [@"#gom|" stringByAppendingString:self.openSection ?: @""];
+    BOOL open = [self.expandedSenders containsObject:key] != openByDefault;
+    // Đang ẩn nội dung thì không để lộ có bao nhiêu nhóm.
+    NSString *detail = hidden ? nil : [NSString stringWithFormat:@"Từ %lu nhóm", (unsigned long)threads.count];
+    HTCard *card = [[HTCard alloc] initGatherWithRequests:requests detail:detail open:open];
+    __weak typeof(self) weakSelf = self;
+    card.onToggle = ^{ [weakSelf toggle:key in:weakSelf.expandedSenders]; };
+    [self addRowWithCard:card thread:nil indent:0];
+    if (!open) return;
+    for (HTThread *thread in [threads subarrayWithRange:NSMakeRange(0, MIN(threads.count, 30u))]) {
+        [self addThread:thread feed:feed width:width indent:12];
     }
 }
 
@@ -1029,12 +1158,16 @@ static const CGFloat kDeleteWidth = 84;
             BOOL hidden = [HTStore contentHiddenFor:request];
             NSString *sender = hidden ? @"" : (HTString(HTGet(HTGet(request, @"content"), @"title")) ?: @"");
             BOOL merge = HTPrefs.groupSender && (hidden || sender.length > 0);
+            // Tin có từ khóa đứng riêng, không lẫn vào thẻ đã lọc của cùng nhóm.
+            HTFilterMode mode = [HTStore filterModeFor:request];
             NSString *mergeKey = hidden ? @"#ẩn" : sender;
+            if (mode != HTFilterOff) mergeKey = [NSString stringWithFormat:@"#lọc%ld|%@", (long)mode, mergeKey];
             HTThread *thread = merge ? bySender[mergeKey] : nil;
             if (!thread) {
                 thread = [HTThread new];
                 thread.group = group;
                 thread.contentHidden = hidden;
+                thread.mode = mode;
                 thread.requests = [NSMutableArray array];
                 thread.key = [NSString stringWithFormat:@"%@|%@", group.section,
                     merge ? mergeKey : ([[HTStore shared] keyOf:request] ?: @"")];
@@ -1069,6 +1202,12 @@ static const CGFloat kDeleteWidth = 84;
         card.onToggle = ^{ [weakSelf toggle:threadKey in:weakSelf.openedLines]; };
     }
     [card addTarget:self action:@selector(cardTapped:) forControlEvents:UIControlEventTouchUpInside];
+    // Nhấn giữ thẻ để đặt mức lọc. Đang ẩn nội dung thì không mở, vì menu có tên nhóm.
+    if (card.gather || !thread.contentHidden) {
+        UILongPressGestureRecognizer *press = [[UILongPressGestureRecognizer alloc] initWithTarget:self action:@selector(cardPressed:)];
+        press.minimumPressDuration = 0.45;
+        [card addGestureRecognizer:press];
+    }
     HTRow *row = [[HTRow alloc] initWithCard:card indent:indent];
     row.willOpen = ^(HTRow *opening) {
         weakSelf.flashToken++;      // đang thao tác thì đừng tự thu lại
@@ -1086,7 +1225,75 @@ static const CGFloat kDeleteWidth = 84;
     if (group.pinned && index + 1 < visiblePins.count) [self addAction:@"→" label:@"Đưa sang phải" selector:@selector(moveRight)];
     [self addAction:group.pinned ? @"Bỏ ghim" : @"Ghim lên đầu" label:nil selector:@selector(togglePin)];
     if (group.requests.count) [self addAction:[NSString stringWithFormat:@"Xóa %lu tin", (unsigned long)group.requests.count] label:nil selector:@selector(clearApp)];
-    if ([HTStore shared].requestCount) [self addAction:@"Xóa hết app" label:@"Xóa hết thông báo của mọi app" selector:@selector(askClearAll)];
+    if ([self totalCount]) [self addAction:@"Xóa hết app" label:@"Xóa hết thông báo của mọi app" selector:@selector(askClearAll)];
+}
+
+#pragma mark Menu lọc
+
+- (void)cardPressed:(UILongPressGestureRecognizer *)press {
+    if (press.state != UIGestureRecognizerStateBegan || ![press.view isKindOfClass:HTCard.class]) return;
+    HTCard *card = (HTCard *)press.view;
+    id request = card.requests.firstObject;
+    self.filterTitle = card.gather ? nil : HTString(HTGet(HTGet(request, @"content"), @"title"));
+    self.filterSection = HTString(HTGet(request, @"sectionIdentifier"));
+    if (!card.gather && (!self.filterTitle || !self.filterSection)) return;     // tin không có tiêu đề thì không biết là nhóm nào
+    self.filterAll = card.gather;
+    self.filtering = YES;
+    [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
+    [self reload];
+    [self collapseAfter:20];
+}
+
+- (void)buildFilterMenu {
+    self.headerView.hidden = NO;
+    self.listClip.hidden = YES;
+    self.actionBar.hidden = self.mainButton.hidden = self.noteLabel.hidden = NO;
+    self.cancelButton.hidden = YES;
+    [self.mainButton setTitle:@"Xong" forState:UIControlStateNormal];
+    [HTPanel paint:self.mainButton danger:NO];
+
+    HTFilter *filter = HTPrefs.filter;
+    // Tin riêng (không phải nhóm Cộng đồng) thì chỉ đặt được cho riêng người đó.
+    if (self.filterTitle && [filter isGroupTitle:self.filterTitle]) {
+        self.scopeBar.hidden = NO;
+        [self addChoice:@"Nhóm này" tag:0 selected:!self.filterAll action:@selector(scopeChosen:) to:self.scopeBar];
+        [self addChoice:@"Mọi tin nhóm" tag:1 selected:self.filterAll action:@selector(scopeChosen:) to:self.scopeBar];
+    }
+    self.headerLabel.text = self.filterAll ? @"Lọc mọi tin nhóm" : [@"Lọc: " stringByAppendingString:self.filterTitle ?: @""];
+    HTFilterMode mode = self.filterAll ? filter.mode : [filter modeFor:self.filterSection title:self.filterTitle];
+    NSArray<NSString *> *names = @[@"Không lọc", @"Gom lại", @"Ẩn", @"Chặn hẳn"];
+    for (NSInteger i = 0; i < (NSInteger)names.count; i++) {
+        [self addChoice:names[i] tag:i selected:i == mode action:@selector(filterChosen:) to:self.actionBar];
+    }
+    NSString *blocked = !HTPanel.canBlock ? @"Máy này chưa chặn được tiếng: tin chỉ bị ẩn, máy vẫn kêu."
+        : HTPanel.blockedCount ? [NSString stringWithFormat:@"Không hiện, không kêu, không rung. Đã chặn %lu tin từ lần respring gần nhất. Đổi lại trong Cài đặt.", (unsigned long)HTPanel.blockedCount]
+        : @"Không hiện, không kêu, không rung. Đổi lại trong Cài đặt > TbaoHTPN.";
+    self.noteLabel.text = @[@"Hiện như thông báo thường.", @"Dồn vào một thẻ ở cuối danh sách. Máy vẫn kêu.",
+        @"Không có trong danh sách, bấm icon app để xem. Máy vẫn kêu.", blocked][mode];
+}
+
+- (void)addChoice:(NSString *)title tag:(NSInteger)tag selected:(BOOL)selected action:(SEL)action to:(UIStackView *)bar {
+    UIButton *button = [HTPanel pill:title target:self action:action];
+    button.tag = tag;
+    if (selected) {
+        button.layer.borderWidth = 2;
+        button.layer.borderColor = UIColor.whiteColor.CGColor;
+        button.accessibilityTraits |= UIAccessibilityTraitSelected;
+    }
+    [bar addArrangedSubview:button];
+}
+
+- (void)scopeChosen:(UIButton *)button {
+    self.filterAll = button.tag == 1;
+    [self reload];
+    [self collapseAfter:20];
+}
+
+- (void)filterChosen:(UIButton *)button {
+    if (self.filterAll) [HTPrefs setFilterMode:button.tag];
+    else [HTPrefs setFilterMode:button.tag section:self.filterSection title:self.filterTitle];
+    [self reload];
+    [self collapseAfter:20];
 }
 
 - (void)addAction:(NSString *)title label:(NSString *)label selector:(SEL)selector {
@@ -1163,11 +1370,15 @@ static const CGFloat kDeleteWidth = 84;
 
     CGFloat headerTop = iconsTop + iconsHeight + 14 + 12 * slack;
     CGFloat mainWidth = self.mainButton.hidden ? 0 : 80, cancelWidth = self.cancelButton.hidden ? 0 : 64;     // gồm cả khoảng hở 8pt
-    self.headerView.frame = CGRectMake(kSideMargin, headerTop, cardsWidth, self.actionBar.hidden ? 32 : 76);
+    CGFloat actionTop = self.scopeBar.hidden ? 42 : 84;
+    self.headerView.frame = CGRectMake(kSideMargin, headerTop, cardsWidth,
+                                       self.actionBar.hidden ? 32 : actionTop + 34 + (self.noteLabel.hidden ? 0 : 64));
+    self.scopeBar.frame = CGRectMake(0, 42, cardsWidth, 34);
+    self.noteLabel.frame = CGRectMake(4, actionTop + 42, cardsWidth - 8, 56);
     self.mainButton.frame = CGRectMake(cardsWidth - mainWidth, 0, mainWidth, 32);
     self.cancelButton.frame = CGRectMake(cardsWidth - mainWidth - cancelWidth, 0, 56, 32);
     self.headerLabel.frame = CGRectMake(4, 0, cardsWidth - mainWidth - cancelWidth - 16, 32);
-    self.actionBar.frame = CGRectMake(0, 42, cardsWidth, 34);
+    self.actionBar.frame = CGRectMake(0, actionTop, cardsWidth, 34);
 
     if (self.listClip.hidden) return;
     CGFloat cardsTop = headerTop + (self.headerView.hidden ? 0 : 40);
@@ -1225,8 +1436,9 @@ static const CGFloat kDeleteWidth = 84;
 - (void)iconTapped:(UIButton *)button {
     self.flashToken++;
     NSString *section = button.accessibilityIdentifier;
-    BOOL wasMenu = self.menuSection != nil || self.confirmingClearAll;
+    BOOL wasMenu = self.menuSection != nil || self.confirmingClearAll || self.filtering;
     self.confirmingClearAll = NO;
+    self.filtering = NO;
     self.menuSection = nil;
     // App ghim không có thông báo: icon là lối tắt mở app. Đang mở menu thì chỉ đóng menu.
     if ([self groupFor:section].requests.count == 0) {
@@ -1253,6 +1465,7 @@ static const CGFloat kDeleteWidth = 84;
     if (press.state == UIGestureRecognizerStateBegan) {
         [[[UIImpactFeedbackGenerator alloc] initWithStyle:UIImpactFeedbackStyleMedium] impactOccurred];
         self.confirmingClearAll = NO;
+        self.filtering = NO;
         self.menuSection = press.view.accessibilityIdentifier;
         [self rebuildCards];
         [self setNeedsLayout];
@@ -1317,6 +1530,9 @@ static const CGFloat kDeleteWidth = 84;
         self.openSection = nil;
         [self clear:all];
         [self reload];
+    } else if (self.filtering) {
+        self.filtering = NO;
+        [self reload];
     } else if (self.menuSection) {
         self.menuSection = nil;     // quay lại app đang xem dở, nếu có
         [self reload];
@@ -1368,7 +1584,7 @@ static const CGFloat kDeleteWidth = 84;
         return;
     }
     // Dòng gọn: chạm lần đầu để mở thành thẻ đầy đủ, chạm thẻ mới mở app.
-    if (card.compact) {
+    if (card.compact || card.gather) {
         if (card.onToggle) card.onToggle();
         return;
     }

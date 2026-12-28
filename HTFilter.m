@@ -1,0 +1,97 @@
+#import "HTFilter.h"
+
+// Chữ Việt có thể được gõ dạng tổ hợp; đưa về một dạng, chữ thường, để so sánh.
+static NSString *HTNormal(NSString *text) {
+    return text.precomposedStringWithCanonicalMapping.lowercaseString;
+}
+
+static NSArray<NSString *> *HTList(NSString *text) {
+    NSMutableArray *list = [NSMutableArray array];
+    for (NSString *part in [text ?: @"" componentsSeparatedByCharactersInSet:[NSCharacterSet characterSetWithCharactersInString:@",;\n"]]) {
+        NSString *item = [HTNormal(part) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+        if (item.length) [list addObject:item];
+    }
+    return list;
+}
+
+@interface HTFilter ()
+@property (nonatomic, copy) NSArray<NSString *> *prefixes, *words;
+@end
+
+@implementation HTFilter
+
+- (instancetype)initWithMode:(HTFilterMode)mode prefixes:(NSString *)prefixes words:(NSString *)words rules:(NSDictionary *)rules {
+    if ((self = [super init])) {
+        _mode = MIN(MAX(mode, HTFilterOff), HTFilterBlock);
+        _prefixes = [HTList(prefixes) copy];
+        _words = [HTList(words) copy];
+        NSMutableDictionary *valid = [NSMutableDictionary dictionary];
+        if ([rules isKindOfClass:NSDictionary.class]) {
+            [rules enumerateKeysAndObjectsUsingBlock:^(id key, id value, BOOL *stop) {
+                if (![key isKindOfClass:NSString.class] || ![value isKindOfClass:NSNumber.class]) return;
+                NSInteger level = [value integerValue];
+                if (level >= HTFilterOff && level <= HTFilterBlock) valid[key] = @(level);
+            }];
+        }
+        _rules = [valid copy];
+    }
+    return self;
+}
+
++ (NSString *)keyFor:(NSString *)section title:(NSString *)title {
+    NSString *clean = [title.precomposedStringWithCanonicalMapping stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    return section.length && clean.length ? [NSString stringWithFormat:@"%@|%@", section, clean] : nil;
+}
+
++ (NSString *)titleOfKey:(NSString *)key {
+    NSRange bar = [key rangeOfString:@"|"];
+    return bar.location == NSNotFound ? key : [key substringFromIndex:NSMaxRange(bar)];
+}
+
+- (BOOL)isGroupTitle:(NSString *)title {
+    if (!title.length) return NO;
+    NSString *text = [HTNormal(title) stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    for (NSString *prefix in self.prefixes) if ([text hasPrefix:prefix]) return YES;
+    return NO;
+}
+
+- (HTFilterMode)modeFor:(NSString *)section title:(NSString *)title {
+    NSString *key = [HTFilter keyFor:section title:title];
+    NSNumber *own = key ? self.rules[key] : nil;
+    if (own) return own.integerValue;
+    return [self isGroupTitle:title] ? self.mode : HTFilterOff;
+}
+
+// Phải là cả từ: từ khóa "an" không khớp với "bàn" hay "lan".
+- (NSString *)wordInText:(NSString *)text {
+    if (!text.length || !self.words.count) return nil;
+    NSString *all = HTNormal(text);
+    NSCharacterSet *letters = NSCharacterSet.alphanumericCharacterSet;
+    for (NSString *word in self.words) {
+        NSRange rest = NSMakeRange(0, all.length);
+        while (rest.length) {
+            NSRange found = [all rangeOfString:word options:NSLiteralSearch range:rest];
+            if (found.location == NSNotFound) break;
+            NSUInteger end = NSMaxRange(found);
+            BOOL startsInside = found.location > 0 && [letters characterIsMember:[all characterAtIndex:found.location - 1]]
+                && [letters characterIsMember:[word characterAtIndex:0]];
+            BOOL endsInside = end < all.length && [letters characterIsMember:[all characterAtIndex:end]]
+                && [letters characterIsMember:[word characterAtIndex:word.length - 1]];
+            if (!startsInside && !endsInside) return word;
+            rest = NSMakeRange(found.location + 1, all.length - found.location - 1);
+        }
+    }
+    return nil;
+}
+
+// Trùng với mức chung thì bỏ mức riêng, để sau này đổi mức chung nhóm đó đổi theo.
+- (NSDictionary *)rulesBySetting:(HTFilterMode)mode section:(NSString *)section title:(NSString *)title {
+    NSMutableDictionary *rules = [self.rules mutableCopy];
+    NSString *key = [HTFilter keyFor:section title:title];
+    if (!key) return rules;
+    HTFilterMode inherited = [self isGroupTitle:title] ? self.mode : HTFilterOff;
+    if (mode == inherited) [rules removeObjectForKey:key]; else rules[key] = @(mode);
+    return rules;
+}
+
+@end

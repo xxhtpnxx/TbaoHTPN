@@ -480,6 +480,108 @@
 			<key>cell</key>
 			<string>PSGroupCell</string>
 			<key>label</key>
+			<string>Bộ lọc tin nhóm</string>
+			<key>footerText</key>
+			<string>Gom lại: dồn vào một thẻ ở cuối. Ẩn: bấm icon app mới thấy. Hai mức này máy vẫn kêu. Chặn hẳn: không hiện ở màn hình khóa lẫn banner, không kêu, không rung; tin vẫn còn trong app.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkListCell</string>
+			<key>label</key>
+			<string>Tin Cộng đồng</string>
+			<key>key</key>
+			<string>filterMode</string>
+			<key>default</key>
+			<integer>1</integer>
+			<key>detail</key>
+			<string>PSListItemsController</string>
+			<key>validValues</key>
+			<array>
+				<integer>0</integer>
+				<integer>1</integer>
+				<integer>2</integer>
+				<integer>3</integer>
+			</array>
+			<key>validTitles</key>
+			<array>
+				<string>Không lọc</string>
+				<string>Gom lại</string>
+				<string>Ẩn</string>
+				<string>Chặn hẳn</string>
+			</array>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSLinkCell</string>
+			<key>label</key>
+			<string>Nhóm đặt mức riêng</string>
+			<key>detail</key>
+			<string>HTFilterController</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Từ khóa vẫn báo</string>
+			<key>footerText</key>
+			<string>Cách nhau bằng dấu phẩy. Tin nhóm có một trong các từ này (ở tên nhóm hoặc nội dung) thì không bị lọc.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>label</key>
+			<string>Từ khóa</string>
+			<key>key</key>
+			<string>filterWords</string>
+			<key>default</key>
+			<string></string>
+			<key>placeholder</key>
+			<string>báo giá, @tên bạn</string>
+			<key>noAutoCorrect</key>
+			<true/>
+			<key>autoCaps</key>
+			<string>none</string>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
+			<string>Nhận ra tin nhóm</string>
+			<key>footerText</key>
+			<string>Tiêu đề thông báo bắt đầu bằng chữ này thì coi là tin nhóm. Nhiều mục thì cách nhau bằng dấu phẩy.</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSEditTextCell</string>
+			<key>label</key>
+			<string>Bắt đầu bằng</string>
+			<key>key</key>
+			<string>filterPrefixes</string>
+			<key>default</key>
+			<string>Cộng đồng:</string>
+			<key>placeholder</key>
+			<string>Cộng đồng:</string>
+			<key>noAutoCorrect</key>
+			<true/>
+			<key>autoCaps</key>
+			<string>none</string>
+			<key>defaults</key>
+			<string>com.htpn.tbaohtpn</string>
+			<key>PostNotification</key>
+			<string>com.htpn.tbaohtpn/reload</string>
+		</dict>
+		<dict>
+			<key>cell</key>
+			<string>PSGroupCell</string>
+			<key>label</key>
 			<string>Nội dung</string>
 			<key>footerText</key>
 			<string>"Luôn luôn": ai cầm máy cũng đọc được thông báo. Mã OTP vẫn chỉ có nút copy khi đã mở khóa.</string>
