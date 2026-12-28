@@ -189,9 +189,12 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 
 + (void)readFilter {
     id rules = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("filterRules"), CFSTR("com.htpn.tbaohtpn")));
+    id ownWords = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("filterOwnWords"), CFSTR("com.htpn.tbaohtpn")));
+    id strict = CFBridgingRelease(CFPreferencesCopyAppValue(CFSTR("filterStrict"), CFSTR("com.htpn.tbaohtpn")));
     HTFilter *filter = [[HTFilter alloc] initWithMode:lround([self value:@"filterMode" fallback:HTFilterGather min:0 max:3])
                                              prefixes:[self string:@"filterPrefixes"] ?: @"Cộng đồng:"
-                                                words:[self string:@"filterWords"] rules:rules];
+                                                words:[self string:@"filterWords"] rules:rules
+                                             ownWords:ownWords strict:strict];
     @synchronized (HTFilter.class) { sFilter = filter; }
 }
 
@@ -343,11 +346,13 @@ static CGFloat sTitleSize = 16, sBodySize = 14, sCardIconScale = 1, sIconCorner 
 + (NSString *)wordFor:(id)request filter:(HTFilter *)filter {
     id content = HTGet(request, @"content");
     NSMutableArray *parts = [NSMutableArray array];
-    for (NSString *name in @[@"title", @"subtitle", @"message"]) {
+    // Không xét tên nhóm, nếu không cả nhóm sẽ lọt lưới.
+    for (NSString *name in @[@"subtitle", @"message"]) {
         NSString *part = HTString(HTGet(content, name));
         if (part) [parts addObject:part];
     }
-    return [filter wordInText:[parts componentsJoinedByString:@"\n"]];
+    return [filter wordInText:[parts componentsJoinedByString:@"\n"] section:HTString(HTGet(request, @"sectionIdentifier"))
+                        title:HTString(HTGet(content, @"title"))];
 }
 
 + (HTFilterMode)filterModeFor:(id)request {

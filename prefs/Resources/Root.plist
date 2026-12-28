@@ -518,7 +518,7 @@
 			<key>cell</key>
 			<string>PSLinkCell</string>
 			<key>label</key>
-			<string>Nhóm đặt mức riêng</string>
+			<string>Mức và từ khóa từng nhóm</string>
 			<key>detail</key>
 			<string>HTFilterController</string>
 		</dict>
@@ -528,7 +528,7 @@
 			<key>label</key>
 			<string>Từ khóa vẫn báo</string>
 			<key>footerText</key>
-			<string>Cách nhau bằng dấu phẩy. Tin nhóm có một trong các từ này (ở tên nhóm hoặc nội dung) thì không bị lọc.</string>
+			<string>Cách nhau bằng dấu phẩy. Tin nhóm có một trong các từ này trong nội dung thì không bị lọc. Nhóm có từ khóa riêng thì không dùng danh sách này.</string>
 		</dict>
 		<dict>
 			<key>cell</key>

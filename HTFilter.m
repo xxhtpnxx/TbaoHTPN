@@ -16,11 +16,13 @@ static NSArray<NSString *> *HTList(NSString *text) {
 
 @interface HTFilter ()
 @property (nonatomic, copy) NSArray<NSString *> *prefixes, *words;
+@property (nonatomic, copy) NSDictionary<NSString *, NSArray<NSString *> *> *ownLists;
 @end
 
 @implementation HTFilter
 
-- (instancetype)initWithMode:(HTFilterMode)mode prefixes:(NSString *)prefixes words:(NSString *)words rules:(NSDictionary *)rules {
+- (instancetype)initWithMode:(HTFilterMode)mode prefixes:(NSString *)prefixes words:(NSString *)words rules:(NSDictionary *)rules
+                    ownWords:(NSDictionary *)ownWords strict:(NSArray *)strict {
     if ((self = [super init])) {
         _mode = MIN(MAX(mode, HTFilterOff), HTFilterBlock);
         _prefixes = [HTList(prefixes) copy];
@@ -34,6 +36,22 @@ static NSArray<NSString *> *HTList(NSString *text) {
             }];
         }
         _rules = [valid copy];
+
+        NSMutableDictionary *texts = [NSMutableDictionary dictionary], *lists = [NSMutableDictionary dictionary];
+        if ([ownWords isKindOfClass:NSDictionary.class]) {
+            [ownWords enumerateKeysAndObjectsUsingBlock:^(id key, id value, BOOL *stop) {
+                if (![key isKindOfClass:NSString.class] || ![value isKindOfClass:NSString.class]) return;
+                NSArray *list = HTList(value);
+                if (!list.count) return;        // để trống thì dùng danh sách chung
+                texts[key] = value;
+                lists[key] = list;
+            }];
+        }
+        _ownWords = [texts copy];
+        _ownLists = [lists copy];
+        NSMutableSet *keys = [NSMutableSet set];
+        if ([strict isKindOfClass:NSArray.class]) for (id key in strict) if ([key isKindOfClass:NSString.class]) [keys addObject:key];
+        _strict = [keys copy];
     }
     return self;
 }
@@ -63,11 +81,14 @@ static NSArray<NSString *> *HTList(NSString *text) {
 }
 
 // Phải là cả từ: từ khóa "an" không khớp với "bàn" hay "lan".
-- (NSString *)wordInText:(NSString *)text {
-    if (!text.length || !self.words.count) return nil;
+- (NSString *)wordInText:(NSString *)text section:(NSString *)section title:(NSString *)title {
+    NSString *key = [HTFilter keyFor:section title:title];
+    if (key && [self.strict containsObject:key]) return nil;
+    NSArray<NSString *> *words = (key ? self.ownLists[key] : nil) ?: self.words;
+    if (!text.length || !words.count) return nil;
     NSString *all = HTNormal(text);
     NSCharacterSet *letters = NSCharacterSet.alphanumericCharacterSet;
-    for (NSString *word in self.words) {
+    for (NSString *word in words) {
         NSRange rest = NSMakeRange(0, all.length);
         while (rest.length) {
             NSRange found = [all rangeOfString:word options:NSLiteralSearch range:rest];
@@ -84,13 +105,11 @@ static NSArray<NSString *> *HTList(NSString *text) {
     return nil;
 }
 
-// Trùng với mức chung thì bỏ mức riêng, để sau này đổi mức chung nhóm đó đổi theo.
+// Luôn lưu, kể cả khi trùng mức chung, để nhóm có mặt trong Cài đặt mà nhập từ khóa riêng.
 - (NSDictionary *)rulesBySetting:(HTFilterMode)mode section:(NSString *)section title:(NSString *)title {
     NSMutableDictionary *rules = [self.rules mutableCopy];
     NSString *key = [HTFilter keyFor:section title:title];
-    if (!key) return rules;
-    HTFilterMode inherited = [self isGroupTitle:title] ? self.mode : HTFilterOff;
-    if (mode == inherited) [rules removeObjectForKey:key]; else rules[key] = @(mode);
+    if (key) rules[key] = @(mode);
     return rules;
 }
 

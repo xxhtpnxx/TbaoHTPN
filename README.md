@@ -10,7 +10,7 @@ Gom thông báo trên màn hình khóa iOS 16 thành hàng icon theo từng app 
 - Nền thẻ: đặc, kính tối, kính sáng; chỉnh độ đậm; màu nền theo app, màu tùy ý hoặc dải chuyển màu.
 - Kính lỏng nhẹ hoặc thật (bẻ cong hình nền ở mép), chỉnh khúc xạ, độ mờ, độ tối, viền sáng; dùng riêng hoặc cho mọi kiểu thẻ.
 - 6 kiểu thẻ: Đường kẻ, Dải nền, Nhuộm màu, Cột icon, Bong bóng, Kính lỏng. Viền sáng tối theo tin mới cũ.
-- Bộ lọc tin nhóm (tiêu đề "Cộng đồng:"): gom lại thành một thẻ, ẩn, hoặc chặn hẳn; đặt chung hoặc riêng từng nhóm bằng cách nhấn giữ thẻ; tin có từ khóa vẫn báo.
+- Bộ lọc tin nhóm (tiêu đề "Cộng đồng:"): gom lại thành một thẻ, ẩn, hoặc chặn hẳn; đặt chung hoặc riêng từng nhóm bằng cách nhấn giữ thẻ; tin có từ khóa trong nội dung vẫn báo, dùng danh sách chung hoặc riêng từng nhóm.
 - Vuốt thẻ sang trái để xóa một thông báo.
 - Tin có mã OTP thì có nút copy (tự xóa khỏi clipboard sau 2 phút).
 - Danh sách chung của mọi app khi chưa bấm icon: ẩn, một dòng hoặc thẻ đầy đủ.

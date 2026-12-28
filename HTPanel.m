@@ -1267,7 +1267,7 @@ static NSUInteger sBlockedCount;
     }
     NSString *blocked = !HTPanel.canBlock ? @"Máy này chưa chặn được tiếng: tin chỉ bị ẩn, máy vẫn kêu."
         : HTPanel.blockedCount ? [NSString stringWithFormat:@"Không hiện, không kêu, không rung. Đã chặn %lu tin từ lần respring gần nhất. Đổi lại trong Cài đặt.", (unsigned long)HTPanel.blockedCount]
-        : @"Không hiện, không kêu, không rung. Đổi lại trong Cài đặt > TbaoHTPN.";
+        : @"Không hiện, không kêu, không rung. Đổi lại, nhập từ khóa riêng trong Cài đặt > TbaoHTPN.";
     self.noteLabel.text = @[@"Hiện như thông báo thường.", @"Dồn vào một thẻ ở cuối danh sách. Máy vẫn kêu.",
         @"Không có trong danh sách, bấm icon app để xem. Máy vẫn kêu.", blocked][mode];
 }

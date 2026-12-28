@@ -12,11 +12,14 @@ typedef NS_ENUM(NSInteger, HTFilterMode) {
 @interface HTFilter : NSObject
 @property (nonatomic, readonly) HTFilterMode mode;                                  // mức chung cho tin Cộng đồng
 @property (nonatomic, readonly) NSDictionary<NSString *, NSNumber *> *rules;        // "app|tiêu đề" -> mức riêng
-- (instancetype)initWithMode:(HTFilterMode)mode prefixes:(NSString *)prefixes words:(NSString *)words rules:(NSDictionary *)rules;
+@property (nonatomic, readonly) NSDictionary<NSString *, NSString *> *ownWords;     // từ khóa riêng, thay cho danh sách chung
+@property (nonatomic, readonly) NSSet<NSString *> *strict;                          // nhóm bỏ qua mọi từ khóa
+- (instancetype)initWithMode:(HTFilterMode)mode prefixes:(NSString *)prefixes words:(NSString *)words rules:(NSDictionary *)rules
+                    ownWords:(NSDictionary *)ownWords strict:(NSArray *)strict;
 + (NSString *)keyFor:(NSString *)section title:(NSString *)title;
 + (NSString *)titleOfKey:(NSString *)key;
 - (BOOL)isGroupTitle:(NSString *)title;                                             // tiêu đề bắt đầu bằng "Cộng đồng:"
 - (HTFilterMode)modeFor:(NSString *)section title:(NSString *)title;                // chưa xét từ khóa
-- (NSString *)wordInText:(NSString *)text;                                          // từ khóa tìm thấy, hoặc nil
+- (NSString *)wordInText:(NSString *)text section:(NSString *)section title:(NSString *)title;                                          // từ khóa tìm thấy, hoặc nil
 - (NSDictionary *)rulesBySetting:(HTFilterMode)mode section:(NSString *)section title:(NSString *)title;
 @end
